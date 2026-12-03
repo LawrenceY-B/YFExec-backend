@@ -4,7 +4,7 @@ services:
   - type: web
     name: yfexec-backend
     runtime: node
-    plan: free # free instances sleep after ~15 min idle; see the note on scheduled jobs in README/handover
+    plan: free # free instances sleep after ~15 min idle, so the 07:00 birthday reminders only run if the service is awake (use starter to keep it always on)
     region: virginia
     branch: main
     autoDeploy: true # every push to main redeploys
