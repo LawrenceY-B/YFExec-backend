@@ -12,6 +12,7 @@ import {
   listTemplates,
   publishForm,
   saveFormAsTemplate,
+  scheduleForm,
   unpublishForm,
   updateForm,
   updateTemplate,
@@ -38,6 +39,7 @@ FormRoutes.post("/", createForm);
 FormRoutes.get("/:formId/:year", getForm);
 FormRoutes.put("/:formId/:year", updateForm);
 FormRoutes.delete("/:formId/:year", deleteForm);
+FormRoutes.put("/:formId/:year/schedule", scheduleForm);
 FormRoutes.post("/:formId/:year/publish", publishForm);
 FormRoutes.post("/:formId/:year/close", closeForm);
 FormRoutes.post("/:formId/:year/unpublish", unpublishForm);

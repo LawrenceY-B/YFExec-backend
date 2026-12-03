@@ -105,7 +105,7 @@ is allowed and doesn't change its id.
 Every form has a `version`. Send the `version` you loaded with each save. If someone else saved in
 between, you get `409` with `currentVersion`, `updatedBy` and `updatedAt`. Show "Ama saved changes
 at …, reload", and don't overwrite. After a successful save, use the `version` in the response.
-Publish, close and unpublish also increase the version.
+Publish, close, unpublish and schedule changes also increase the version.
 
 ## Lifecycle
 
@@ -122,6 +122,30 @@ draft ──publish──▶ published ──close──▶ closed
   says how many in `closedOtherForms`.
 - `closed`: hidden from the public. Registrations are kept, and the export still works.
 - Delete is only allowed when the form isn't published and has no registrations.
+
+### Opening and closing dates
+
+Each form has two optional dates, stored in UTC and sent as ISO 8601 strings with a timezone
+(e.g. `"2026-12-20T23:59:00.000Z"`), or `null`:
+
+| Field | Meaning |
+|---|---|
+| `opensAt` | Registration starts at this moment. `null`: as soon as the form is published. |
+| `closesAt` | Registration stops at this moment. `null`: open until someone clicks Close. |
+
+Every form response also has a computed **`registrationState`**:
+
+| `registrationState` | When |
+|---|---|
+| `draft` | `status` is `draft` |
+| `scheduled` | `status` is `published` and now < `opensAt` |
+| `open` | `status` is `published`, `opensAt` is null or has passed, and `closesAt` is null or still ahead |
+| `ended` | `status` is `published` and now ≥ `closesAt` |
+| `closed` | `status` is `closed` |
+
+Registration is open from exactly `opensAt` and ends at exactly `closesAt`. `status` still only changes
+when someone clicks Publish, Close or Unpublish: a form past its deadline stays `published`, with
+`registrationState: "ended"`. No scheduled job is involved.
 
 ## Endpoints
 
@@ -161,17 +185,23 @@ Built-in templates are always present:
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/?formId=camp-registration` | Summaries, newest year first: `formId, year, status, version, title, submissions, createdBy, updatedBy, createdAt, updatedAt, publishedAt` |
+| GET | `/?formId=camp-registration` | Summaries, newest year first: `formId, year, status, version, title, submissions, createdBy, updatedBy, createdAt, updatedAt, publishedAt, opensAt, closesAt, registrationState` |
 | POST | `/` | Create a **draft**; see below. 409 if that year already exists |
 | GET | `/:formId/:year` | Full form: the summary fields plus `schema` and `warnings` |
 | PUT | `/:formId/:year` | `{ schema, version }`. Saves the whole structure |
-| POST | `/:formId/:year/publish` | 400 with `errors` if core fields are missing |
+| PUT | `/:formId/:year/schedule` | `{ opensAt, closesAt, version }`. See below |
+| POST | `/:formId/:year/publish` | 400 with `errors` if core fields are missing, or if `closesAt` has passed |
 | POST | `/:formId/:year/close` | Only from `published` |
 | POST | `/:formId/:year/unpublish` | Back to `draft`; 409 if anyone has registered |
 | POST | `/:formId/:year/save-as-template` | `{ name, description? }` |
 | DELETE | `/:formId/:year` | Not while published, and not with registrations |
 
-Create body. Send `formId` and `year`, plus **at most one** starting point:
+Every response that returns a form (`GET`, `PUT`, schedule, publish, close, unpublish) includes
+`opensAt`, `closesAt` and `registrationState`.
+
+Create body. A new form always starts with `opensAt` and `closesAt` set to `null`, including when
+copying last year's form (its dates would be in the past). Send `formId` and `year`, plus
+**at most one** starting point:
 
 ```jsonc
 { "formId": "camp-registration", "year": 2027, "templateId": "camp-registration-standard" }
@@ -180,17 +210,53 @@ Create body. Send `formId` and `year`, plus **at most one** starting point:
 { "formId": "camp-registration", "year": 2027 }                         // blank template
 ```
 
+`save-as-template` doesn't carry the dates.
+
+#### `PUT /:formId/:year/schedule`
+
+```json
+{ "opensAt": "2026-11-01T08:00:00.000Z", "closesAt": "2026-12-20T23:59:00.000Z", "version": 7 }
+```
+
+- Both keys are required. Send `null` to clear a date, and send the current value to leave it unchanged.
+- `version` works as for `PUT /:formId/:year`: a stale version gets `409` with `currentVersion`,
+  `updatedBy` and `updatedAt`.
+- Allowed in any status, so next year's form can be scheduled while it's still a draft.
+- `400` with `errors` (paths `opensAt` / `closesAt`, or `version`) when:
+  - a value isn't an ISO date with a timezone, or `null`;
+  - both are set and `closesAt` isn't after `opensAt`;
+  - a **new** `closesAt` is in the past. Use Close to stop registration now. A `closesAt` sent unchanged
+    may already be in the past, so you can still edit `opensAt` on an ended form.
+- `200`: the full form, as from `GET /:formId/:year`.
+
+Publishing, or reopening a closed form, while `closesAt` is in the past returns `400` with
+`errors: [{ "path": "closesAt", "message": "The closing date has passed. Change or clear it before publishing." }]`.
+
 ## Public registration (what the published form feeds)
 
 No auth.
 
-- `GET /api/camp/get-questions/:year/camp-registration` returns
-  `data: { year, formId, formTitle, description, prospectusUrl, sections }`. It returns 404 unless
-  the form is **published**.
+- `GET /api/camp/get-questions/:year/camp-registration`
+  - While `registrationState` is `open`: `200` with
+    `data: { year, formId, formTitle, description, prospectusUrl, sections, opensAt, closesAt }`.
+    Use `closesAt` to show "Registration closes 20 December".
+  - Otherwise, `404` with `responseCode: "A04"`, a readable `message`, and a `reason`:
+
+    | `reason` | When | Extra field |
+    |---|---|---|
+    | `not_open_yet` | `scheduled` | `opensAt` |
+    | `ended` | `ended` | `closedAt` (the `closesAt` value) |
+    | `not_published` | draft, closed or no form for that year | none |
+
+    ```json
+    { "success": false, "responseCode": "A04", "reason": "ended",
+      "message": "Registration closed on 20 December 2026", "closedAt": "2026-12-20T23:59:00.000Z" }
+    ```
 - `POST /api/camp/submit` with `{ "formId": "camp-registration", "year": 2027, "details": { "<field id>": answer, … } }`.
   - `201` when saved.
   - `400` with `errors: [{ path: "<field id>", message }]`: show these next to the matching fields.
-  - `404` if registration isn't open.
+  - `404` if registration isn't open at the moment the request arrives (by the server's clock), with
+    the same body as `get-questions` (`reason`, plus `opensAt` or `closedAt`).
   - `409` if someone with the same name and date of birth has already registered.
 
 Answer formats, keyed by field id:

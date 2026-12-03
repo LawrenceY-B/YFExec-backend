@@ -14,9 +14,17 @@ export interface IFormSchema {
   createdBy?: string;
   updatedBy?: string;
   publishedAt?: Date | null;
+  /** Registration starts at this moment (UTC). null: as soon as the form is published. */
+  opensAt?: Date | null;
+  /** Registration stops at this moment (UTC). null: open until someone clicks Close. */
+  closesAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
+
+/** Computed from status, opensAt, closesAt and the current time; never stored. */
+export const REGISTRATION_STATES = ["draft", "scheduled", "open", "ended", "closed"] as const;
+export type RegistrationState = (typeof REGISTRATION_STATES)[number];
 
 export interface IFormTemplate {
   templateId: string;

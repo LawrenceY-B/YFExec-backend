@@ -16,6 +16,7 @@ import {
   StructureProblem,
   templateFromForm,
 } from "../../services/formBuilder.service";
+import { publishScheduleProblems, registrationState, toIso, validateSchedule } from "../../services/formSchedule.service";
 import { blankCampTemplate } from "../../services/formSetup.service";
 
 type FormParams = { formId: string; year: string };
@@ -54,6 +55,9 @@ const present = (form: IFormSchema, submissions: number) => ({
   createdAt: form.createdAt ?? null,
   updatedAt: form.updatedAt ?? null,
   publishedAt: form.publishedAt ?? null,
+  opensAt: toIso(form.opensAt),
+  closesAt: toIso(form.closesAt),
+  registrationState: registrationState(form),
   warnings: missingCoreFields(form.formId as FormType, form.schema),
 });
 
@@ -284,6 +288,9 @@ export const createForm = async (req: Request, res: Response, next: NextFunction
       status: "draft",
       isActive: false,
       version: 1,
+      // Never carried over from a template or last year's form: those dates would be in the past.
+      opensAt: null,
+      closesAt: null,
       createdBy: actor(req),
       updatedBy: actor(req),
     }).save();
@@ -349,6 +356,47 @@ export const updateForm = async (req: Request<FormParams>, res: Response, next: 
   }
 };
 
+/**
+ * Sets when registration opens and closes. Body: { opensAt, closesAt, version }; null clears a date.
+ * Allowed in any status, so next year's form can be scheduled while still a draft.
+ */
+export const scheduleForm = async (req: Request<FormParams>, res: Response, next: NextFunction) => {
+  try {
+    const key = parseFormKey(req.params);
+    if (typeof key === "string") return fail(res, 400, ResponseCode.VALIDATION_ERROR, key);
+    const body = req.body ?? {};
+    if (!Number.isInteger(body.version) || body.version < 1)
+      return fail(res, 400, ResponseCode.VALIDATION_ERROR, "version is required", {
+        errors: [{ path: "version", message: "version is required" }],
+      });
+
+    const form = await campFormData.findOne(key).lean();
+    if (!form) return fail(res, 404, ResponseCode.NOT_FOUND, "Form not found");
+    if (form.version !== body.version) {
+      return fail(res, 409, ResponseCode.CONFLICT, "Someone else saved this form since you opened it. Reload to get their changes.", {
+        currentVersion: form.version,
+        updatedBy: form.updatedBy ?? null,
+        updatedAt: form.updatedAt ?? null,
+      });
+    }
+
+    const checked = validateSchedule(body, form);
+    if (!checked.value) return invalidStructure(res, checked.problems, checked.problems[0].message);
+
+    const saved = await campFormData
+      .findOneAndUpdate(
+        { ...key, version: body.version },
+        { $set: { ...checked.value, updatedBy: actor(req) }, $inc: { version: 1 } },
+        { returnDocument: "after" }
+      )
+      .lean();
+    if (!saved) return fail(res, 409, ResponseCode.CONFLICT, "Someone else saved this form at the same time. Reload and try again.");
+    return ok(res, 200, "Schedule saved", present(saved, await submissionCount(key.formId, key.year)));
+  } catch (error) {
+    next(error);
+  }
+};
+
 /** Makes the form public and open for registration. Other open forms of the same type are closed. */
 export const publishForm = async (req: Request<FormParams>, res: Response, next: NextFunction) => {
   try {
@@ -360,6 +408,8 @@ export const publishForm = async (req: Request<FormParams>, res: Response, next:
 
     const missing = missingCoreFields(key.formId, form.schema);
     if (missing.length) return invalidStructure(res, missing, "Add the required fields before publishing");
+    const pastDeadline = publishScheduleProblems(form);
+    if (pastDeadline.length) return invalidStructure(res, pastDeadline, pastDeadline[0].message);
 
     const closed = await campFormData.updateMany(
       { formId: key.formId, year: { $ne: key.year }, status: "published" },

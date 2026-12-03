@@ -5,6 +5,7 @@ import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import { validateCampFormSubmission, validateCampYearAndType } from "../../services/camp.service";
 import { sendSMS } from "../../services/auth.service";
 import { validateSubmission } from "../../services/formBuilder.service";
+import { toIso, unavailableBody } from "../../services/formSchedule.service";
 import { AttendeeRecord, buildCampAttendeesWorkbook, summarise } from "../../services/campExport.service";
 import { sendCampRegistrationConfirmation } from "../../utils/email.util";
 
@@ -20,19 +21,26 @@ export const getFormSchema = async (req: Request<{ year: string; type: string }>
         .json({ success: false, responseCode: ResponseCode.VALIDATION_ERROR, message: error.details[0].message });
     }
     const form = await campFormData
-      .findOne({ year: parseInt(year), formId: type, status: "published" })
-      .select("schema year formId -_id");
-    if (!form)
-      return res.status(404).json({ success: false, responseCode: ResponseCode.NOT_FOUND, message: "Form not found" });
-    const questions = { year: form.year, formId: form.formId, ...form.schema };
-    res
-      .status(200)
-      .json({
-        success: true,
-        responseCode: ResponseCode.SUCCESS,
-        message: "Form schema retrieved successfully",
-        data: questions,
-      });
+      .findOne({ year: parseInt(year), formId: type })
+      .select("schema year formId status opensAt closesAt -_id")
+      .lean();
+    // Only an open form is served; otherwise say why (not open yet, ended, or not published).
+    const unavailable = unavailableBody(form);
+    if (unavailable) return res.status(404).json({ success: false, responseCode: ResponseCode.NOT_FOUND, ...unavailable });
+
+    const questions = {
+      year: form!.year,
+      formId: form!.formId,
+      ...form!.schema,
+      opensAt: toIso(form!.opensAt),
+      closesAt: toIso(form!.closesAt),
+    };
+    return res.status(200).json({
+      success: true,
+      responseCode: ResponseCode.SUCCESS,
+      message: "Form schema retrieved successfully",
+      data: questions,
+    });
   } catch (error) {
     next(error);
   }
@@ -47,13 +55,11 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
         .json({ success: false, responseCode: ResponseCode.VALIDATION_ERROR, message: error.details[0].message });
     }
     const { year, formId } = req.body as ICampFormPayload;
-    const form = await campFormData.findOne({ year, formId, status: "published" }).lean();
-    if (!form)
-      return res.status(404).json({
-        success: false,
-        responseCode: ResponseCode.NOT_FOUND,
-        message: "Registration for this year isn't open",
-      });
+    const form = await campFormData.findOne({ year, formId }).lean();
+    // Judged by the server's clock when the request arrives.
+    const unavailable = unavailableBody(form);
+    if (unavailable) return res.status(404).json({ success: false, responseCode: ResponseCode.NOT_FOUND, ...unavailable });
+    if (!form) return; // unreachable: unavailableBody(null) is never null; narrows the type
 
     // Check the answers against the form as it was built in the form builder.
     const checked = validateSubmission(form.schema, req.body.details);
