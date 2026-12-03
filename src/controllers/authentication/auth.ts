@@ -143,30 +143,39 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
   }
 };
 
+/** Finds the user named by `userid` or, failing that, `email` in the request body. */
+const findUserFromBody = (body: Record<string, unknown>) => {
+  const userid = asString(body.userid);
+  const email = asString(body.email);
+  if (userid) return UserData.findOne({ user_id: userid });
+  if (email) return UserData.findOne({ email });
+  return null;
+};
+
 /**
  * Sets or resets a password. Requires a valid OTP for the user (obtained from
  * /signin-email or /signin-phone), so knowing a user_id alone is not enough.
  */
 export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userid = asString(req.body.userid);
     const password = asString(req.body.password);
     const otp = asString(req.body.otp);
-    if (!userid || !password || !otp) return res.status(400).json({ success: false, message: "Missing details ‼️" });
+    if (!(req.body.userid || req.body.email) || !password || !otp)
+      return res.status(400).json({ success: false, message: "Missing details ‼️" });
     if (password.length < 8)
       return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
 
-    const user = await UserData.findOne({ user_id: userid });
+    const user = await findUserFromBody(req.body);
     if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
     if (!user.isVerified) return res.status(400).json({ success: false, message: "User not verified" });
 
-    const otpResult = await consumeOTP(userid, otp);
+    const otpResult = await consumeOTP(user.user_id, otp);
     if (otpResult === "expired") return res.status(400).json({ success: false, message: "OTP Expired" });
     if (otpResult === "invalid") return res.status(400).json({ success: false, message: "Invalid OTP" });
 
     const hashedPassword = await bcrypt.hash(password, 12);
     const reset = await UserData.findOneAndUpdate(
-      { user_id: userid },
+      { user_id: user.user_id },
       { password: hashedPassword },
       { returnDocument: "after" }
     );
@@ -220,13 +229,13 @@ export const getALLUsers = async (req: Request, res: Response, next: NextFunctio
 
 export const verifyOTP = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userid = asString(req.body.userid);
     const otp = asString(req.body.otp);
-    if (!userid || !otp) return res.status(400).json({ success: false, message: "Missing details ‼️" });
-    const user = await UserData.findOne({ user_id: userid });
+    if (!(req.body.userid || req.body.email) || !otp)
+      return res.status(400).json({ success: false, message: "Missing details ‼️" });
+    const user = await findUserFromBody(req.body);
     if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
 
-    const otpResult = await consumeOTP(userid, otp);
+    const otpResult = await consumeOTP(user.user_id, otp);
     if (otpResult === "expired") return res.status(400).json({ success: false, message: "OTP Expired" });
     if (otpResult === "invalid") return res.status(400).json({ success: false, message: "Invalid OTP" });
 
