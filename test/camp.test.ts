@@ -89,7 +89,7 @@ describe("camp attendee export", () => {
     assert.equal(s.otherChurch, 1);
     assert.deepEqual(
       s.availability.map((d) => d.count),
-      [4, 1, 1, 0, 0] // All the days, 1st, 2nd, 3rd, 4th
+      [4, 1, 1, 0] // All the days, 1st, 2nd, 3rd
     );
   });
 
@@ -113,7 +113,7 @@ describe("camp form generator", () => {
     const fields = f.sections.flatMap((s) => s.fields);
     const availability = fields.find((x) => x.id === "availability")!;
     assert.equal(f.formTitle, "LIC Camp 2027 Registration Form");
-    assert.deepEqual(availability.options, ["All the days", "1st January, 2027", "2nd January, 2027", "3rd January, 2027", "4th January, 2027"]);
+    assert.deepEqual(availability.options, ["All the days", "1st January, 2027", "2nd January, 2027", "3rd January, 2027"]);
     assert.match(availability.description!, /Friday, 1st January, 2027 and return to LIC on Monday, 4th January, 2027/);
     assert.equal(fields.find((x) => x.id === "whatsappGroup")!.link, camp2027.whatsappLink);
     assert.equal(f.prospectusUrl, camp2027.prospectusUrl);

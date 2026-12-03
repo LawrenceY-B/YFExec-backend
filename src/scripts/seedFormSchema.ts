@@ -64,8 +64,9 @@ export const buildCampForm = (c: CampConfig): CampFormSchema => {
   const start = parseDay(c.startDate);
   const end = parseDay(c.endDate);
   if (end <= start) throw new Error(`Camp ${c.year}: endDate must be after startDate`);
+  // Every day campers can attend, except the last (departure) day, matching the 2026 form.
   const campDays: Date[] = [];
-  for (let d = new Date(start); d <= end; d = new Date(d.getTime() + 86_400_000)) campDays.push(d);
+  for (let d = new Date(start); d < end; d = new Date(d.getTime() + 86_400_000)) campDays.push(d);
 
 return {
     formTitle: `LIC Camp ${c.year} Registration Form`,

@@ -13,7 +13,7 @@ export const standardCampTemplate = (): CampFormSchema => {
     if (field.id === "availability") {
       field.description =
         "Buses will be available at LIC to convey campers to the Camp site only on the first day and return to LIC on the last day.";
-      field.options = ["All the days", "Day 1", "Day 2", "Day 3", "Day 4"];
+      field.options = ["All the days", "Day 1", "Day 2", "Day 3"];
     }
     if (field.id === "whatsappGroup") delete field.link;
   }
