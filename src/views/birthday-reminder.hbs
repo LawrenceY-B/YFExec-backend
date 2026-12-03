@@ -1,66 +1,42 @@
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Birthday reminder</title>
-  </head>
-  <body style="margin: 0; padding: 0; background-color: #fafafa; font-family: sans-serif">
-    <table align="center" style="width: 100%; max-width: 650px; margin: auto">
-      <tr>
-        <td style="padding: 30px 16px">
-          <table
-            style="
-              width: 100%;
-              background-color: #ffffff;
-              padding: 32px 20px;
-              border-radius: 10px;
-              box-shadow: 0px 0px 4px 0px rgba(0, 0, 0, 0.1);
-            "
-          >
-            <tr>
-              <td>
-                <h3 style="color: #1a314d; margin: 0 0 8px; font-size: 18px">{{heading}}</h3>
-                <p style="color: #5c6c80; margin: 0 0 20px; font-size: 15px">{{intro}}</p>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <table style="width: 100%; border-collapse: collapse; font-size: 14px">
-                  <tr style="text-align: left; color: #7b809a">
-                    <th style="padding: 8px 6px; border-bottom: 2px solid #e5e7eb">When</th>
-                    <th style="padding: 8px 6px; border-bottom: 2px solid #e5e7eb">Name</th>
-                    <th style="padding: 8px 6px; border-bottom: 2px solid #e5e7eb">Turning</th>
-                    <th style="padding: 8px 6px; border-bottom: 2px solid #e5e7eb">Phone</th>
-                    <th style="padding: 8px 6px; border-bottom: 2px solid #e5e7eb">Group</th>
-                  </tr>
-                  {{#each birthdays}}
-                    <tr style="color: #1a314d">
-                      <td style="padding: 10px 6px; border-bottom: 1px solid #f0f0f0">
-                        <strong>{{when}}</strong><br /><span style="color: #7b809a; font-size: 12px">{{date}}</span>
-                      </td>
-                      <td style="padding: 10px 6px; border-bottom: 1px solid #f0f0f0">{{name}}</td>
-                      <td style="padding: 10px 6px; border-bottom: 1px solid #f0f0f0">{{turning}}</td>
-                      <td style="padding: 10px 6px; border-bottom: 1px solid #f0f0f0">
-                        {{#if phone}}<a href="tel:{{phone}}" style="color: #1a314d">{{phone}}</a>{{else}}—{{/if}}
-                      </td>
-                      <td style="padding: 10px 6px; border-bottom: 1px solid #f0f0f0">
-                        {{#if careCell}}{{careCell}}{{else}}—{{/if}}
-                      </td>
-                    </tr>
-                  {{/each}}
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <hr style="margin-top: 24px; border: none; border-top: 1px solid #e5e7eb" />
-                <p style="color: #5c6c80; font-size: 12px; margin: 4px">Sent automatically by YFExec.</p>
-                <p style="color: #5c6c80; font-size: 12px; margin: 4px">LIC Youth Ministry</p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>
+<h1 class="headline" style="margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; color: #0e141d">
+  {{heading}}.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 32px; line-height: 1.1; color: #ed5f18">
+  {{birthdays.length}} {{#if single}}person{{else}}people{{/if}} to celebrate.
+</p>
+
+<div style="height: 1px; background: #3e434a; margin: 32px 0 24px; font-size: 0; line-height: 0">&nbsp;</div>
+
+<p style="margin: 0 0 20px; color: #535c66">{{intro}}</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  {{#each birthdays}}
+    <tr>
+      <td style="padding: 16px 0; border-top: 1px solid #e3dfd9">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td valign="top" style="width: 96px; padding-right: 12px">
+              <p style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: {{#if isToday}}#ed5f18{{else}}#0e141d{{/if}}">
+                {{when}}
+              </p>
+              <p style="margin: 2px 0 0; font-size: 13px; color: #535c66">{{date}}</p>
+            </td>
+            <td valign="top">
+              <p style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: #0e141d">
+                {{name}}
+                <span
+                  class="serif"
+                  style="font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 18px; color: #ed5f18"
+                  >turns {{turning}}</span
+                >
+              </p>
+              <p style="margin: 2px 0 0; font-size: 13px; color: #535c66">
+                {{#if phone}}<a href="tel:{{phone}}" style="color: #0e141d; text-decoration: none">{{phone}}</a>{{else}}No phone on file{{/if}}{{#if careCell}}&nbsp;&middot;&nbsp;{{careCell}}{{/if}}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  {{/each}}
+</table>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>{{#if title}}{{title}}{{else}}LIC Youth Fellowship{{/if}}</title>
+    <!-- Same type as the website. Clients that block web fonts fall back to Georgia / system sans. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Palette from the frontend theme (globals.css), converted from oklch to hex for email clients:
+         background #faf5ed · card #fefbf7 · ink #0e141d · muted #ede7de · muted text #535c66
+         ember #ed5f18 · ember soft #f9b879 */
+      body { margin: 0; padding: 0; background: #faf5ed; }
+      a { color: #ed5f18; }
+      .sans { font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .serif { font-family: "Instrument Serif", Georgia, "Times New Roman", serif; }
+      @media (max-width: 620px) {
+        .card { border-radius: 20px !important; }
+        .pad { padding-left: 24px !important; padding-right: 24px !important; }
+        .headline { font-size: 34px !important; }
+        .accent { font-size: 26px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin: 0; padding: 0; background: #faf5ed">
+    <!-- Inbox preview text -->
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #faf5ed">
+      {{preheader}}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #faf5ed">
+      <tr>
+        <td align="center" style="padding: 40px 12px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px">
+            <!-- Eyebrow -->
+            <tr>
+              <td class="pad sans" style="padding: 0 40px 18px; font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="width: 8px; height: 8px; background: #ed5f18; border-radius: 8px; font-size: 0; line-height: 0">&nbsp;</td>
+                    <td
+                      style="padding-left: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #0e141d"
+                    >
+                      LIC Youth Fellowship
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Card -->
+            <tr>
+              <td
+                class="card"
+                style="background: #fefbf7; border: 1px solid #e3dfd9; border-radius: 28px; overflow: hidden"
+              >
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      class="pad sans"
+                      style="padding: 44px 40px 40px; color: #0e141d; font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.6"
+                    >
+                      {{{body}}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                class="pad sans"
+                style="padding: 28px 40px 0; font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.6; color: #535c66"
+              >
+                <p class="serif" style="margin: 0 0 6px; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 18px; color: #0e141d">
+                  With love, the Youth Executives.
+                </p>
+                <p style="margin: 0">
+                  {{#if footerNote}}{{footerNote}}<br />{{/if}}LIC Youth Fellowship &middot; &copy; {{currentYear}}
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

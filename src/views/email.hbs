@@ -1,99 +1,29 @@
-<html lang="en">
-  <style>
-    @import url("http://fonts.cdnfonts.com/css/bentonsans-regular"); * { font-family: "BentonSans Regular", serif; }
-    body { font-family: sans-serif; background-color: #fafafa; box-sizing: border-box; margin: 0; padding: 0; position:
-    relative; cursor: default; } .main { width: 550px; background: #ffffff 0 0 no-repeat padding-box; margin: auto; }
-    .text { color: #5c6c80; font-size: 16px; font-style: normal; font-weight: 400; margin: 4px; } .banner { width: 100%;
-    } .footerText{ color: #7b809a; font-family: Inter; font-size: 15px; font-style: normal; font-weight: 500; margin:
-    0px; }
+<h1 class="headline" style="margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; color: #0e141d">
+  Welcome, {{name}}.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 32px; line-height: 1.1; color: #ed5f18">
+  Let’s make sure it’s you.
+</p>
 
-  </style>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
-  </head>
-  <body>
-    <table align="center" class="main">
-      <tr>
-        <td style="padding: 30px;">
-          <table align="center" style="width: 100%">
-            <tr>
-              <img
-                style="width: 100%;
-                object-fit: cover;
-                object-position: center;"
-                src="https://lawrencestrialbucket.s3.amazonaws.com/banner.png"
-                alt=" banner"
-              />
-            </tr>
-          </table>
-          <table align="center" style="margin: 20px 0px">
-            <tr>
-              <td>
-                <h3 style="color: #1a314d; margin: 0px; font-size: 18px">
-                  Hello
-                  {{name}},
-                </h3>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <p
-                  style="
-                      color: #5c6c80;
-                      margin-top: 10px;
-                      font-weight: 500;
-                      font-size: 16px;
-                      text-align: center;
-                    "
-                >
-                  Welcome to The LIC YOUTH EXEC PORTAL🍾! Your security is our top priority. To ensure a safe
-                  environment, we need you to verify your account. It's a quick step – just hit the button below:
-                </p>
-                <p class="footerText" style="text-align: center;">🔐 Verify My Account</p>
-              </td>
-            </tr>
+<div style="height: 1px; background: #3e434a; margin: 32px 0 28px; font-size: 0; line-height: 0">&nbsp;</div>
 
-          </table>
-          <table align="center">
-            <tr>
-              <td align="center">
-                <a href="http://localhost:8080/api/auth/verify?token={{token}}&userid={{userid}}">
-                  <button
-                    style="border-radius: 8px; padding: 10px 16px; border: none; color: #ffffff; background-color: #7638ff; cursor: pointer;"
-                  >
-                    VERIFY ACCOUNT
-                  </button>
-                </a>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <p class="footerText" style="text-align: center; margin: 5px 0px;">Can't click the button above? Copy
-                  and paste this link into your browser:
-                  <a
-                    href="http://localhost:8080/api/auth/verify?token={{token}}&userid={{userid}}"
-                    style="font-size: 12px;"
-                  >http://localhost:8080/api/auth/verify?token={{token}}&userid={{userid}}</a>
-                </p>
-              </td>
-            </tr>
-          </table>
-          <hr />
-          <table style="width: 100%">
-            <tr>
-              <td>
-                <p class="text">Kind regards,</p>
-                <p class="text">Youth Executives</p>
+<p style="margin: 0 0 28px; color: #535c66">
+  Your Youth Exec portal account is almost ready. Verify your email address to switch it on.
+</p>
 
-              </td>
-            </tr>
-          </table>
-          <br /><br /><br />
-        </td>
-      </tr>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 32px">
+  <tr>
+    <td style="background: #0e141d; border-radius: 999px">
+      <a
+        href="{{verifyUrl}}"
+        style="display: inline-block; padding: 16px 30px; font-size: 15px; font-weight: 500; color: #faf5ed; text-decoration: none; border-radius: 999px"
+        >Verify my account&nbsp;&nbsp;→</a
+      >
+    </td>
+  </tr>
+</table>
 
-    </table>
-  </body>
-</html>
+<p style="margin: 0 0 6px; font-size: 13px; color: #535c66">Button not working? Paste this into your browser:</p>
+<p style="margin: 0; font-size: 13px; word-break: break-all">
+  <a href="{{verifyUrl}}" style="color: #ed5f18">{{verifyUrl}}</a>
+</p>

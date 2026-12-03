@@ -1,72 +1,59 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>Camp Registration</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-      .header {
-        text-align: center;
-        background-image: url("https://lawrencestrialbucket.s3.amazonaws.com/banner.png");
-        background-size: cover;
-        background-position: center;
-        height: 82px;
-      }
-      .header h2 {
-        color: #fff;
-        margin: 0px;
-      }
-      .notice {
-        background-color: #fff3cd;
-        border-left: 4px solid #ffc107;
-        padding: 15px;
-        margin: 20px 0;
-        border-radius: 4px;
-      }
-      .link {
-        color: #007bff;
-      }
-      .footer {
-        font-size: 12px;
-        color: #666;
-        text-align: center;
-        margin-top: 30px;
-        padding-top: 15px;
-        border-top: 1px solid #eee;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header"></div>
+<!-- Check ring, as on the website's success page -->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 28px">
+  <tr>
+    <td
+      align="center"
+      valign="middle"
+      style="width: 64px; height: 64px; border: 1.5px solid #ed5f18; border-radius: 64px; color: #ed5f18; font-size: 28px; line-height: 64px"
+    >
+      &#10003;
+    </td>
+  </tr>
+</table>
 
-    <p>Dear {{firstName}},</p>
+<h1 class="headline" style="margin: 0; font-size: 52px; line-height: 0.95; font-weight: 600; letter-spacing: -0.05em; color: #0e141d">
+  You’re in, {{firstName}}.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 34px; line-height: 1.1; color: #ed5f18">
+  See you at Camp {{year}}.
+</p>
 
-    <p>Your registration for Youth Camp {{year}} has been received.</p>
+<div style="height: 1px; background: #3e434a; margin: 32px 0 28px; font-size: 0; line-height: 0">&nbsp;</div>
 
-    {{#if isMinor}}
-    <div class="notice">
-      <strong>Important:</strong> As you are below 18 years, we will need a consent form signed by your parent/guardian
-      before you can attend the camp.
-    </div>
-    {{/if}}
+<p style="margin: 0 0 24px; color: #535c66">
+  We’ve received your registration for Youth Camp {{year}}. We’ll be in touch with everything you need to know
+  before camp.
+</p>
 
-    <p>We will contact you with further details.</p>
+{{#if isMinor}}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 28px">
+    <tr>
+      <td style="background: #fdf1e4; border-left: 3px solid #ed5f18; border-radius: 4px 14px 14px 4px; padding: 18px 20px">
+        <p style="margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #ed5f18">
+          One more step
+        </p>
+        <p style="margin: 0; font-size: 15px; color: #0e141d">
+          Because you’re under 18, a parent or guardian needs to sign the consent form before you can attend.
+          {{#if prospectusUrl}}You’ll find it with the prospectus below.{{/if}}
+        </p>
+      </td>
+    </tr>
+  </table>
+{{/if}}
 
-    <p>
-      Kindly use this link to download the {{#if isMinor}} prospectus, rules and regulations, and consent form: {{else}}
-      prospectus and rules and regulations: {{/if}}
-      <a href="{{prospectusUrl}}" class="link">{{prospectusUrl}}</a>
-    </p>
-
-    <p>Best regards,<br />Youth Fellowship Executives</p>
-
-    <div class="footer">Youth Camp {{year}} Registration Confirmation</div>
-  </body>
-</html>
+{{#if prospectusUrl}}
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 12px">
+    <tr>
+      <td style="background: #0e141d; border-radius: 999px">
+        <a
+          href="{{prospectusUrl}}"
+          style="display: inline-block; padding: 16px 30px; font-size: 15px; font-weight: 500; color: #faf5ed; text-decoration: none; border-radius: 999px"
+          >Read the camp prospectus&nbsp;&nbsp;↗</a
+        >
+      </td>
+    </tr>
+  </table>
+  <p style="margin: 0; font-size: 13px; color: #535c66">
+    {{#if isMinor}}Prospectus, rules and regulations, and the consent form.{{else}}Prospectus and rules and regulations.{{/if}}
+  </p>
+{{/if}}

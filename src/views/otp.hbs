@@ -1,86 +1,26 @@
-<html lang="en">
-  <style>
-    @import url("http://fonts.cdnfonts.com/css/bentonsans-regular"); * { font-family: "BentonSans Regular", serif; }
-    body { font-family: sans-serif; background-color: #fafafa; box-sizing: border-box; margin: 0; padding: 0; position:
-    relative; } .main { width: 550px; background: #ffffff 0 0 no-repeat padding-box; margin: auto; } .text { color:
-    #5c6c80; font-size: 16px; font-style: normal; font-weight: 400; margin: 4px; } .banner { width: 100%; } .footerText{
-    color: #7b809a; font-family: Inter; font-size: 15px; font-style: normal; font-weight: 500; margin: 0x; }
+<h1 class="headline" style="margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; color: #0e141d">
+  Your sign-in code.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 32px; line-height: 1.1; color: #ed5f18">
+  Good for five minutes.
+</p>
 
-  </style>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document</title>
-  </head>
-  <body>
-    <table align="center" class="main">
-      <tr>
-        <td style="padding: 30px;">
-          <table align="center" style="width: 100%">
-            <tr>
-              <img
-                style="width: 100%;
-                object-fit: cover;
-                object-position: center;"
-                src="https://lawrencestrialbucket.s3.amazonaws.com/banner.png"
-                alt=" banner"
-              />
-            </tr>
-          </table>
-          <table style="margin: 20px 0px">
-            <tr>
-              <td>
-                <h3 style="color: #1a314d; margin: 0px; font-size: 18px">
-                  Hello
-                  {{name}},
-                </h3>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <p
-                  style="
-                      color: #5c6c80;
-                      margin-top: 10px;
-                      font-size: 16px;
-                      font-weight: 600;
-                    "
-                >
-                  Welcome to The LIC YOUTH EXEC PORTAL🍾! Your just a step away from signing in.
-                </p>
-                <p class="footerText">Use the One Time Password (OTP) below to complete the sign in process.This
-                  password will expire in 5 minutes.</p>
-              </td>
-            </tr>
-          </table>
+<div style="height: 1px; background: #3e434a; margin: 32px 0 28px; font-size: 0; line-height: 0">&nbsp;</div>
 
-          <hr />
-          <table align="center">
-            <tr>
-              <td>
-                <h3 style="color: #1a314d; margin: 0px; font-size: 24px; letter-spacing: 10px;">
-                  {{otp}}
-                </h3>
-              </td>
-            </tr>
-          </table>
-          <hr />
-          <table style="width: 100%">
-            <tr>
-              <td>
-                <p class="text">Kind regards,</p>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <p class="text">Youth Executives</p>
-              </td>
-            </tr>
-          </table>
-          <br /><br /><br />
-        </td>
-      </tr>
+<p style="margin: 0 0 24px; color: #535c66">
+  Hi {{name}}, enter this code to finish signing in to the Youth Exec portal.
+</p>
 
-    </table>
-  </body>
-</html>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px">
+  <tr>
+    <td
+      style="background: #ede7de; border-radius: 18px; padding: 18px 28px; font-family: 'Geist Mono', 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 34px; font-weight: 600; letter-spacing: 0.32em; color: #0e141d"
+    >
+      {{otp}}
+    </td>
+  </tr>
+</table>
+
+<p style="margin: 0; font-size: 14px; color: #535c66">
+  Didn’t try to sign in? You can ignore this email. Your account is safe, and the code expires on its own.
+</p>

@@ -105,7 +105,9 @@ export const sendBirthdayReminder = async (kind: "daily" | "weekly") => {
     subject,
     template: "birthday-reminder",
     context: {
-      heading: kind === "weekly" ? "Birthdays in the next 7 days" : "Birthdays today",
+      heading: kind === "weekly" ? "This week’s birthdays" : "Birthdays today",
+      single: birthdays.length === 1,
+      preheader: birthdays.map((b) => `${b.name} (${b.daysAway === 0 ? "today" : b.date})`).join(", "),
       intro:
         kind === "weekly"
           ? "Here's who is celebrating this week, so the welfare team can plan calls, messages or visits."
@@ -113,6 +115,7 @@ export const sendBirthdayReminder = async (kind: "daily" | "weekly") => {
       birthdays: birthdays.map((b) => ({
         ...b,
         when: b.daysAway === 0 ? "Today" : b.daysAway === 1 ? "Tomorrow" : `In ${b.daysAway} days`,
+        isToday: b.daysAway === 0,
       })),
     },
   });

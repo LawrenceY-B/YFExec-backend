@@ -73,10 +73,12 @@ describe("birthday-reminder template", () => {
     const html = Handlebars.compile(readFileSync("src/views/birthday-reminder.hbs", "utf8"))({
       heading: "Birthdays today",
       intro: "Reach out today.",
-      birthdays: [{ when: "Today", date: "Thu 3 Dec", name: "Ama Mensah", turning: 21, phone: "0241234567", careCell: "" }],
+      single: true,
+      birthdays: [{ when: "Today", isToday: true, date: "Thu 3 Dec", name: "Ama Mensah", turning: 21, phone: "0241234567", careCell: "" }],
     });
     assert.match(html, /Ama Mensah/);
     assert.match(html, /tel:0241234567/);
-    assert.match(html, /—/); // empty group shows a dash
+    assert.match(html, /turns 21/);
+    assert.match(html, /1 person to celebrate/);
   });
 });

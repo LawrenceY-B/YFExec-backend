@@ -38,6 +38,16 @@ export const sendSMS = async (phone: string, text: string) => {
   }
 };
 
+/**
+ * Link in the verification email. PUBLIC_API_URL is this API's public address
+ * (e.g. https://api.example.com); locally it falls back to http://localhost:PORT.
+ */
+export const verificationUrl = (token: string, userid: string) => {
+  const base = (process.env.PUBLIC_API_URL || `http://localhost:${(process.env.PORT || "8080").trim()}`).replace(/\/+$/, "");
+  const query = new URLSearchParams({ token, userid });
+  return `${base}/api/v1/admin/auth/verify?${query}`;
+};
+
 export const sendMail = async (email: string, token: string, userid: string, name: string): Promise<void> => {
   try {
     await sendEmail({
@@ -46,8 +56,8 @@ export const sendMail = async (email: string, token: string, userid: string, nam
       template: "email",
       context: {
         name,
-        token,
-        userid,
+        verifyUrl: verificationUrl(token, userid),
+        preheader: "Verify your email to switch on your Youth Exec portal account.",
       },
     });
   } catch (error) {

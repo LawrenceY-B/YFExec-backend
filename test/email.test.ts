@@ -19,9 +19,27 @@ describe("email templates render", () => {
     assert.match(html, /Ama/);
   });
 
-  it("verification email", async () => {
-    const html = await render("email", { name: "Ama", token: "tok-1", userid: "user-1" });
-    assert.match(html, /Ama/);
+  it("verification email links to the real verify route", async () => {
+    const { verificationUrl } = require("../src/services/auth.service");
+    const url = verificationUrl("tok 1", "user-1");
+    assert.match(url, /\/api\/v1\/admin\/auth\/verify\?token=tok\+1&userid=user-1$/);
+    const html = await render("email", { name: "Ama", verifyUrl: url });
+    assert.match(html, /Welcome, Ama/);
+    // Handlebars entity-encodes & and = in attributes; browsers decode them back.
+    const decoded = html.replace(/&amp;/g, "&").replace(/&#x3D;/g, "=");
+    assert.ok(decoded.includes(`href="${url}"`));
+  });
+
+  it("every email gets the shared layout and preview text", async () => {
+    const html = await render("otp", { name: "Ama", otp: "123456", preheader: "123456 is your sign-in code" });
+    assert.match(html, /LIC Youth Fellowship/);
+    assert.match(html, /123456 is your sign-in code/);
+    assert.match(html, /#ed5f18/);
+  });
+
+  it("escapes names (no HTML injection from registrations)", async () => {
+    const html = await render("birthday", { name: "<script>x</script>" });
+    assert.ok(!html.includes("<script>x</script>"));
   });
 
   it("camp confirmation, adult and minor", async () => {
@@ -45,8 +63,10 @@ describe("email templates render", () => {
     const html = await render("birthday-reminder", {
       heading: "Birthdays today",
       intro: "Reach out.",
-      birthdays: [{ when: "Today", date: "Thu 3 Dec", name: "Ama Mensah", turning: 21, phone: "024", careCell: "" }],
+      single: true,
+      birthdays: [{ when: "Today", isToday: true, date: "Thu 3 Dec", name: "Ama Mensah", turning: 21, phone: "024", careCell: "" }],
     });
     assert.match(html, /Ama Mensah/);
+    assert.match(html, /1 person to celebrate/);
   });
 });
