@@ -95,9 +95,11 @@ export const campDays = (ctx: Pick<CampContext, "form" | "eventStartsOn" | "even
     }
     return { days, source: "event" };
   }
-  const options = (ctx.form.sections.flatMap((s) => s.fields).find((f) => f.id === "availability")?.options ?? [])
-    .map((o) => o.trim())
-    .filter((o) => o && !ALL_DAYS.test(o));
+  // "All the days"-style answers aren't a day: the question's exclusive options when it has them,
+  // otherwise any option mentioning "all".
+  const field = ctx.form.sections.flatMap((s) => s.fields).find((f) => f.id === "availability");
+  const notADay = (o: string) => (field?.exclusiveOptions?.length ? field.exclusiveOptions.includes(o) : ALL_DAYS.test(o));
+  const options = (field?.options ?? []).map((o) => o.trim()).filter((o) => o && !notADay(o));
   if (options.length) return { days: options.map((o, i) => ({ key: `option-${i}`, label: o, option: o })), source: "availability" };
   return { days: [{ key: "present", label: "Present" }], source: "none" };
 };

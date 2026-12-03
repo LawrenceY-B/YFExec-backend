@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { CampFormSchema, Field, FIELD_TYPES, FieldType, OPTION_FIELD_TYPES, Section } from "../interfaces/camp";
+import { CampFormSchema, Field, FIELD_TYPES, FieldType, MULTI_ANSWER_TYPES, OPTION_FIELD_TYPES, Section } from "../interfaces/camp";
 
 /** Form types the builder can create. Each has its own public submit flow. */
 export const FORM_TYPES = ["camp-registration"] as const;
@@ -43,6 +43,7 @@ const fieldSchema = Joi.object({
   description: Joi.string().allow("").max(LIMITS.descriptionLength),
   placeholder: Joi.string().allow("").max(200),
   options: Joi.array().items(Joi.string().trim().min(1).max(LIMITS.optionLength)).max(LIMITS.options),
+  exclusiveOptions: Joi.array().items(Joi.string().trim().min(1).max(LIMITS.optionLength)).max(LIMITS.options),
   link: Joi.string().allow("").uri({ scheme: ["http", "https"] }),
 });
 
@@ -141,6 +142,18 @@ export const normaliseFormStructure = (
           problems.push({ path: `sections.${si}.fields.${fi}.options`, message: `"${f.label}" has duplicate options` });
         }
         field.options = options;
+
+        // Only for questions with several answers; dropped elsewhere. Duplicates are removed; [] = none.
+        const exclusive = [...new Set(f.exclusiveOptions ?? [])];
+        if (MULTI_ANSWER_TYPES.includes(f.type) && exclusive.length) {
+          const missing = exclusive.find((o) => !options.includes(o));
+          if (missing !== undefined)
+            problems.push({
+              path: `sections.${si}.fields.${fi}.exclusiveOptions`,
+              message: `"${missing}" isn't one of this question's options`,
+            });
+          field.exclusiveOptions = exclusive;
+        }
       }
       return field;
     });
@@ -258,9 +271,13 @@ export const validateSubmission = (
       case "checkbox":
       case "multiselect": {
         const values = Array.isArray(raw) ? raw : [raw];
+        const unique = [...new Set(values)];
+        const exclusive = unique.find((v) => f.exclusiveOptions?.includes(v as string));
         if (!values.every((v) => typeof v === "string" && f.options?.includes(v)))
           fail(`must only contain: ${f.options?.join(", ")}`);
-        else clean[f.id] = [...new Set(values)];
+        else if (exclusive !== undefined && unique.length > 1)
+          problems.push({ path: f.id, message: `"${exclusive}" can't be combined with other answers` });
+        else clean[f.id] = unique;
         break;
       }
       default: {

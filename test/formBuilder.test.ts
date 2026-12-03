@@ -237,3 +237,64 @@ describe("validateSubmission", () => {
     assert.equal(r.value?.tshirt, "M");
   });
 });
+
+describe("exclusiveOptions", () => {
+  const withExclusive = (exclusiveOptions: unknown, type = "multiselect") => {
+    const form = clone(camp2026) as any;
+    const f = form.sections.flatMap((s: any) => s.fields).find((x: any) => x.id === "availability");
+    f.type = type;
+    f.exclusiveOptions = exclusiveOptions;
+    return form;
+  };
+  const availabilityOf = (form: CampFormSchema) => form.sections.flatMap((s) => s.fields).find((f) => f.id === "availability")!;
+  const days = availabilityOf(camp2026).options!.filter((o) => o !== "All the days");
+
+  it("is kept on save (duplicates removed, [] the same as none)", () => {
+    assert.deepEqual(availabilityOf(normalised(withExclusive(["All the days", "All the days"]))).exclusiveOptions, ["All the days"]);
+    assert.equal(availabilityOf(normalised(withExclusive([]))).exclusiveOptions, undefined);
+    assert.equal(availabilityOf(normalised(withExclusive(["All the days"], "checkbox"))).exclusiveOptions![0], "All the days");
+  });
+
+  it("is dropped on types with a single answer", () => {
+    const form = clone(camp2026) as any;
+    const f = form.sections.flatMap((s: any) => s.fields).find((x: any) => x.id === "gender");
+    f.exclusiveOptions = ["Male"];
+    assert.equal(normalised(form).sections.flatMap((s) => s.fields).find((x) => x.id === "gender")!.exclusiveOptions, undefined);
+  });
+
+  it("must match an option exactly", () => {
+    const r = normaliseFormStructure(withExclusive(["all the days"]));
+    assert.equal(r.value, null);
+    assert.match(r.problems[0].path, /^sections\.\d+\.fields\.\d+\.exclusiveOptions$/);
+    assert.equal(r.problems[0].message, `"all the days" isn't one of this question's options`);
+  });
+
+  it("isn't a breaking change once people have registered", () => {
+    assert.deepEqual(breakingChanges(camp2026, normalised(withExclusive(["All the days"]))), []);
+  });
+
+  it("survives templates and {{year}} replacement", () => {
+    const form = normalised(withExclusive(["All the days"]));
+    assert.deepEqual(availabilityOf(renderTemplate(templateFromForm(form, 2026), 2027)).exclusiveOptions, ["All the days"]);
+  });
+
+  const base = {
+    firstName: "Ama", surname: "Mensah", gender: "Female", dob: "2008-04-02", age: "17", phoneNumber: "0241234567",
+    email: "a@example.com", firstTime: "Yes", conditions: "No", allergies: "No", emergencyName: "Akua",
+    emergencyRelation: "Mother", emergencyContact: "0200000000", homeChurch: "LIC", declaration: ["Yes, I do"], support: "No",
+  };
+
+  it("submission: an exclusive option can't be combined with others", () => {
+    const r = validateSubmission(normalised(withExclusive(["All the days"])), { ...base, availability: ["All the days", days[0]] });
+    assert.equal(r.value, null);
+    assert.deepEqual(r.problems, [{ path: "availability", message: `"All the days" can't be combined with other answers` }]);
+  });
+
+  it("submission: the exclusive option alone, or several ordinary ones, are fine", () => {
+    const form = normalised(withExclusive(["All the days"]));
+    assert.ok(validateSubmission(form, { ...base, availability: ["All the days"] }).value);
+    assert.ok(validateSubmission(form, { ...base, availability: days.slice(0, 2) }).value);
+    // Without exclusiveOptions nothing changes.
+    assert.ok(validateSubmission(camp2026, { ...base, availability: ["All the days", days[0]] }).value);
+  });
+});

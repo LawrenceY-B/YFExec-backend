@@ -56,6 +56,7 @@ camp registration form it produces. Everything here is implemented and tested in
           "description": "help text under the label",
           "placeholder": "…",
           "options": ["Male", "Female"],            // required for radio/checkbox/select/multiselect only
+          "exclusiveOptions": ["All the days"],     // optional; checkbox/multiselect only (see below)
           "link": "https://…"                       // optional; http(s) only
         }
       ]
@@ -67,6 +68,14 @@ camp registration form it produces. Everything here is implemented and tested in
 **Field types:** `text`, `textarea`, `number`, `date`, `datetime`, `email`, `tel`, `radio` (one of
 options), `select` (dropdown, one of options), `checkbox` and `multiselect` (one or more of the options).
 `GET /meta` returns this list with `hasOptions` for each type, so the palette can be data-driven.
+
+**`exclusiveOptions`** (`checkbox` and `multiselect` only) lists options that must be the only answer when
+chosen, such as "All the days", "None of the above" or "No allergies".
+- Each entry must exactly match one of the field's `options`, or saving fails with `400` and
+  `errors: [{ path: "sections.S.fields.F.exclusiveOptions", message: "\"X\" isn't one of this question's options" }]`.
+- Duplicates are removed, `[]` is the same as leaving it out, and it's dropped from other field types.
+- It's copied by templates and `copyFromYear`, returned by the public form, and can be added, changed or removed at
+  any time, even after people have registered.
 
 **Ids:**
 - A field's `id` is the key its answer is stored under: `details[field.id]`.
@@ -163,8 +172,8 @@ when someone clicks Publish, Close or Unpublish: a form past its deadline stays 
 
 ### `GET /meta`
 
-Returns `formTypes`, `fieldTypes` (`[{ type, hasOptions }]`), `coreFields`, `statuses`, `limits`,
-`idPattern` and `templatePlaceholders` (`["{{year}}"]`).
+Returns `formTypes`, `fieldTypes` (`[{ type, hasOptions, allowsExclusiveOptions }]`), `fieldProperties` (every
+property a field can have), `coreFields`, `statuses`, `limits`, `idPattern` and `templatePlaceholders` (`["{{year}}"]`).
 
 ### `POST /validate`
 
@@ -280,7 +289,10 @@ Answer formats, keyed by field id:
   `YYYY-MM-DD` is preferred.
 - `number`: number or numeric string.
 - `radio`, `select`: one string that exactly matches an option.
-- `checkbox`, `multiselect`: array of strings, each exactly matching an option.
+- `checkbox`, `multiselect`: array of strings, each exactly matching an option. If the field has
+  `exclusiveOptions`, an answer containing one of them together with anything else gets `400` with
+  `errors: [{ path: "<field id>", message: "\"All the days\" can't be combined with other answers" }]`.
+  Registrations saved earlier aren't affected.
 - Unknown keys are dropped, and empty optional answers are left out.
 
 ## Attendees (staff: `SUPER_ADMIN`, `ADMIN`)

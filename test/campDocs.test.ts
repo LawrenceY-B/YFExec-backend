@@ -79,6 +79,22 @@ describe("attendance", () => {
     assert.deepEqual(campDays(ctx([], { eventStartsOn: null, form: noDays })).days, [{ key: "present", label: "Present" }]);
   });
 
+  it("leaves the question's exclusive options out of the day columns, even when renamed", () => {
+    const daysForm = (options: string[], exclusiveOptions?: string[]) => ({
+      ...form,
+      sections: form.sections.map((s) => ({
+        ...s,
+        fields: s.fields.map((f) => (f.id === "availability" ? { ...f, options, ...(exclusiveOptions ? { exclusiveOptions } : {}) } : f)),
+      })),
+    });
+    const labels = (f: any) => campDays(ctx([], { eventStartsOn: null, form: f })).days.map((d) => d.label);
+    assert.deepEqual(labels(daysForm(["Every day", "Fri", "Sat"], ["Every day"])), ["Fri", "Sat"]);
+    // Exclusive options win over the "all" text match: "All-night prayer" is a real day here.
+    assert.deepEqual(labels(daysForm(["Whole camp", "All-night prayer", "Sat"], ["Whole camp"])), ["All-night prayer", "Sat"]);
+    // Without exclusiveOptions, the old text match still applies.
+    assert.deepEqual(labels(daysForm(["All the days", "Fri"])), ["Fri"]);
+  });
+
   it("splits male and female, sorted by surname", () => {
     const doc = attendanceSheets(ctx([person("Female", 20), person("Male", 18, { availability: ["Day 2"] }), person("Male", 25)]));
     assert.equal(doc.male.length, 2);

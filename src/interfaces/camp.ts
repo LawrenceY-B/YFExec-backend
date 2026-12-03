@@ -72,6 +72,10 @@ export const FIELD_TYPES = [
 export type FieldType = (typeof FIELD_TYPES)[number];
 /** Field types whose answers must come from `options`. */
 export const OPTION_FIELD_TYPES: readonly FieldType[] = ["radio", "checkbox", "select", "multiselect"];
+/** Field types that allow several answers, and so can have exclusiveOptions. */
+export const MULTI_ANSWER_TYPES: readonly FieldType[] = ["checkbox", "multiselect"];
+/** Every property a field can have, in the order the builder shows them. */
+export const FIELD_PROPERTIES = ["id", "label", "type", "required", "description", "placeholder", "options", "exclusiveOptions", "link"] as const;
 
 
 export interface Field {
@@ -82,6 +86,8 @@ export interface Field {
   description?: string;
   placeholder?: string;
   options?: string[];
+  /** checkbox / multiselect only: options that must be the only answer when chosen ("All the days", "None"). */
+  exclusiveOptions?: string[];
   link?: string;
 }
 export interface ICampAttendeeDetails {

@@ -15,7 +15,12 @@ Ages are worked out on the camp's first day (`eventStartsOn`), from the date of 
 
 `daysSource`:
 - `"event"`: every date from `eventStartsOn` to `eventEndsOn` (for example "Thu 7 Jan").
-- `"availability"`: no camp dates are set, so the form's availability options are used (anything mentioning "all" is left out).
+- `"availability"`: no camp dates are set, so the form's availability options are used. The question's
+  `exclusiveOptions` (such as "All the days") aren't days and are left out. If it has none, any option mentioning
+  "all" is left out instead.
+
+The attendance sheets don't mark expected days: every box is blank, for staff to tick by hand. So
+choosing "All the days" doesn't change the sheets.
 - `"none"`: a single "Present" column.
 
 ## `POST /rooms`

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import Joi from "joi";
 import { ResponseCode } from "../../global/enums/response";
-import { CampFormSchema, FIELD_TYPES, IFormSchema, OPTION_FIELD_TYPES } from "../../interfaces/camp";
+import { CampFormSchema, FIELD_TYPES, IFormSchema, OPTION_FIELD_TYPES, FIELD_PROPERTIES, MULTI_ANSWER_TYPES } from "../../interfaces/camp";
 import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import FormTemplateData from "../../models/formTemplate.model";
 import {
@@ -69,7 +69,12 @@ const present = (form: IFormSchema, submissions: number) => ({
 export const getBuilderMeta = (_req: Request, res: Response) =>
   ok(res, 200, "Form builder settings", {
     formTypes: FORM_TYPES,
-    fieldTypes: FIELD_TYPES.map((type) => ({ type, hasOptions: OPTION_FIELD_TYPES.includes(type) })),
+    fieldTypes: FIELD_TYPES.map((type) => ({
+      type,
+      hasOptions: OPTION_FIELD_TYPES.includes(type),
+      allowsExclusiveOptions: MULTI_ANSWER_TYPES.includes(type),
+    })),
+    fieldProperties: FIELD_PROPERTIES,
     coreFields: CORE_FIELDS,
     statuses: ["draft", "published", "closed"],
     limits: LIMITS,
