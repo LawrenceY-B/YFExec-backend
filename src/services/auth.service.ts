@@ -1,6 +1,6 @@
 import Joi from "joi";
 import { Twilio } from "twilio";
-import { IUser } from "../interfaces/IUser";
+import { ASSIGNABLE_ROLES, IUser } from "../interfaces/IUser";
 import { sendEmail, sendBirthdayMail as sendBirthdayMailUtil, sendOTPEmail } from "../utils/email.util";
 
 export const generateOTP = (): Promise<string> => {
@@ -23,8 +23,9 @@ export const sendSMS = async (phone: string, text: string) => {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const MessageSID = process.env.TWILIO_MESSAGING_SERVICE_SID;
-  const client = new Twilio(accountSid, authToken);
   try {
+    // Constructed inside the try: Twilio throws synchronously if credentials are missing.
+    const client = new Twilio(accountSid, authToken);
     const message = await client.messages.create({
       body: `${text}`,
       messagingServiceSid: `${MessageSID}`,
@@ -84,7 +85,17 @@ export const ValidateSignUp = (person: IUser) => {
     name: Joi.string().min(3).max(30).required(),
     phone: Joi.string().pattern(new RegExp("^(?:\\+233\\d{9}|0\\d{9})$")).required(),
     email: Joi.string().email().required(),
-    role: Joi.string().valid("ADMIN", "WELFARE", "USER").required(),
+    // Users can't pick their own role. Every new account is a USER; anything sent is dropped.
+    role: Joi.any().strip(),
   });
   return schema.validate(person);
+};
+
+export const validateRoleChange = (body: unknown) => {
+  const schema = Joi.object({
+    role: Joi.string()
+      .valid(...ASSIGNABLE_ROLES)
+      .required(),
+  });
+  return schema.validate(body);
 };
