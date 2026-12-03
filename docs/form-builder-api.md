@@ -14,7 +14,6 @@ camp registration form it produces. Everything here is implemented and tested in
   | Role | Builder access |
   |---|---|
   | `SUPER_ADMIN`, `ADMIN` | View and edit everything |
-  | `WELFARE` | View only (`GET` routes and `POST /validate`) |
   | `USER` | None (403) |
 
 - Every response has this shape:
@@ -128,12 +127,12 @@ draft ──publish──▶ published ──close──▶ closed
 
 `:formId` is currently always `camp-registration`. `:year` is a 4-digit year.
 
-### `GET /meta` (view)
+### `GET /meta`
 
 Returns `formTypes`, `fieldTypes` (`[{ type, hasOptions }]`), `coreFields`, `statuses`, `limits`,
 `idPattern` and `templatePlaceholders` (`["{{year}}"]`).
 
-### `POST /validate` (view)
+### `POST /validate`
 
 Body: `{ "formId": "camp-registration", "schema": { … } }`. Checks the structure without saving, for
 live feedback while editing.
@@ -142,13 +141,13 @@ live feedback while editing.
 
 ### Templates
 
-| Method | Path | Role | Body / notes |
-|---|---|---|---|
-| GET | `/templates` | view | List: `templateId, name, description, builtIn, createdBy, updatedAt, sections, fields` (counts) |
-| GET | `/templates/:templateId` | view | Full template with `schema` |
-| POST | `/templates` | edit | `{ name, description?, schema }` or `{ name, description?, fromForm: { formId, year } }` |
-| PUT | `/templates/:templateId` | edit | Any of `{ name, description, schema }`. Built-in templates: 403 |
-| DELETE | `/templates/:templateId` | edit | Built-in templates: 403 |
+| Method | Path | Body / notes |
+|---|---|---|
+| GET | `/templates` | List: `templateId, name, description, builtIn, createdBy, updatedAt, sections, fields` (counts) |
+| GET | `/templates/:templateId` | Full template with `schema` |
+| POST | `/templates` | `{ name, description?, schema }` or `{ name, description?, fromForm: { formId, year } }` |
+| PUT | `/templates/:templateId` | Any of `{ name, description, schema }`. Built-in templates: 403 |
+| DELETE | `/templates/:templateId` | Built-in templates: 403 |
 
 Template text may contain `{{year}}`. It is replaced with the form's year when a form is created from
 the template, and saving a form as a template turns its year back into `{{year}}`.
@@ -160,17 +159,17 @@ Built-in templates are always present:
 
 ### Forms
 
-| Method | Path | Role | Notes |
-|---|---|---|---|
-| GET | `/?formId=camp-registration` | view | Summaries, newest year first: `formId, year, status, version, title, submissions, createdBy, updatedBy, createdAt, updatedAt, publishedAt` |
-| POST | `/` | edit | Create a **draft**; see below. 409 if that year already exists |
-| GET | `/:formId/:year` | view | Full form: the summary fields plus `schema` and `warnings` |
-| PUT | `/:formId/:year` | edit | `{ schema, version }`. Saves the whole structure |
-| POST | `/:formId/:year/publish` | edit | 400 with `errors` if core fields are missing |
-| POST | `/:formId/:year/close` | edit | Only from `published` |
-| POST | `/:formId/:year/unpublish` | edit | Back to `draft`; 409 if anyone has registered |
-| POST | `/:formId/:year/save-as-template` | edit | `{ name, description? }` |
-| DELETE | `/:formId/:year` | edit | Not while published, and not with registrations |
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/?formId=camp-registration` | Summaries, newest year first: `formId, year, status, version, title, submissions, createdBy, updatedBy, createdAt, updatedAt, publishedAt` |
+| POST | `/` | Create a **draft**; see below. 409 if that year already exists |
+| GET | `/:formId/:year` | Full form: the summary fields plus `schema` and `warnings` |
+| PUT | `/:formId/:year` | `{ schema, version }`. Saves the whole structure |
+| POST | `/:formId/:year/publish` | 400 with `errors` if core fields are missing |
+| POST | `/:formId/:year/close` | Only from `published` |
+| POST | `/:formId/:year/unpublish` | Back to `draft`; 409 if anyone has registered |
+| POST | `/:formId/:year/save-as-template` | `{ name, description? }` |
+| DELETE | `/:formId/:year` | Not while published, and not with registrations |
 
 Create body. Send `formId` and `year`, plus **at most one** starting point:
 
@@ -201,7 +200,7 @@ Answer formats, keyed by field id:
 - `checkbox`, `multiselect`: array of strings, each exactly matching an option.
 - Unknown keys are dropped, and empty optional answers are left out.
 
-## Attendees (staff: `SUPER_ADMIN`, `ADMIN`, `WELFARE`)
+## Attendees (staff: `SUPER_ADMIN`, `ADMIN`)
 
 - `GET /api/camp/:year/attendees` returns `data: { summary, attendees }`.
 - `GET /api/camp/:year/attendees/export` downloads an `.xlsx` file. Its sheets are Summary, Male,

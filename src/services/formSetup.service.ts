@@ -1,6 +1,7 @@
 import { CampFormSchema } from "../interfaces/camp";
 import { campFormData } from "../models/camp.model";
 import FormTemplateData from "../models/formTemplate.model";
+import UserData from "../models/user.model";
 import { buildCampForm, CAMPS } from "../scripts/seedFormSchema";
 import { CORE_FIELDS, templateFromForm } from "./formBuilder.service";
 
@@ -55,10 +56,15 @@ export const BUILT_IN_TEMPLATES = () => [
 
 /**
  * Runs once at startup, after the DB connects:
+ * 0. Converts users with the removed WELFARE role to ADMIN.
  * 1. Gives forms created before the builder a status (active -> published, otherwise draft).
  * 2. Creates or refreshes the built-in templates.
  */
 export const setupFormBuilder = async () => {
+  // The WELFARE role was removed; anyone who had it keeps their access as ADMIN.
+  const roles = await UserData.collection.updateMany({ role: "WELFARE" }, { $set: { role: "ADMIN" } });
+  if (roles.modifiedCount) console.log(`Roles: moved ${roles.modifiedCount} WELFARE user(s) to ADMIN.`);
+
   const migrated = await campFormData.collection.updateMany({ status: { $exists: false } }, [
     {
       $set: {

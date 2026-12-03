@@ -84,7 +84,7 @@ describe("verifyToken", () => {
   };
 
   it("accepts a valid token and sets req.user", () => {
-    const { req, status, nextCalled } = run(`Bearer ${sign({ userId: "u1", role: "WELFARE" })}`);
+    const { req, status, nextCalled } = run(`Bearer ${sign({ userId: "u1", role: "ADMIN" })}`);
     assert.equal(status, undefined);
     assert.equal(nextCalled, true);
     assert.equal(req.user.userId, "u1");
@@ -164,10 +164,11 @@ describe("roles", () => {
     assert.equal(value.role, undefined);
   });
 
-  it("only ADMIN, WELFARE and USER can be assigned (not SUPER_ADMIN)", () => {
+  it("only ADMIN and USER can be assigned (not SUPER_ADMIN or the removed WELFARE)", () => {
     const { validateRoleChange } = require("../src/services/auth.service");
     assert.equal(validateRoleChange({ role: "ADMIN" }).error, undefined);
     assert.ok(validateRoleChange({ role: "SUPER_ADMIN" }).error);
+    assert.ok(validateRoleChange({ role: "WELFARE" }).error);
     assert.ok(validateRoleChange({}).error);
   });
 
@@ -183,7 +184,7 @@ describe("roles", () => {
     assert.equal(res.status, 403);
   });
 
-  for (const role of ["ADMIN", "WELFARE", "USER"]) {
+  for (const role of ["ADMIN", "USER"]) {
     it(`${role} can't change roles`, async () => {
       const res = await request(app)
         .put("/api/v1/admin/auth/users/someone/role")
@@ -260,17 +261,18 @@ describe("form builder endpoints", () => {
     }
   });
 
-  it("WELFARE can view builder settings but can't create forms", async () => {
-    const meta = await request(app).get("/api/v1/admin/forms/meta").set("Authorization", asRole("WELFARE"));
+  it("ADMIN can load builder settings", async () => {
+    const meta = await request(app).get("/api/v1/admin/forms/meta").set("Authorization", asRole("ADMIN"));
+    restore();
     assert.equal(meta.status, 200);
     assert.ok(meta.body.data.fieldTypes.some((t: any) => t.type === "select" && t.hasOptions));
     assert.ok(meta.body.data.coreFields["camp-registration"].some((f: any) => f.id === "email"));
-    const create = await request(app)
-      .post("/api/v1/admin/forms")
-      .set("Authorization", asRole("WELFARE"))
-      .send({ formId: "camp-registration", year: 2027 });
+  });
+
+  it("a leftover WELFARE account is refused", async () => {
+    const res = await request(app).get("/api/v1/admin/forms/meta").set("Authorization", asRole("WELFARE"));
     restore();
-    assert.equal(create.status, 403);
+    assert.equal(res.status, 403);
   });
 
   it("USER can't see anything", async () => {

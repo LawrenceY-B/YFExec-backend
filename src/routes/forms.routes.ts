@@ -17,32 +17,30 @@ import {
   updateTemplate,
   validateStructure,
 } from "../controllers/forms/forms";
+import { STAFF_ROLES } from "../interfaces/IUser";
 import { requireRole, verifyToken } from "../middlewares/auth.handler";
 
-// Mounted at /api/v1/admin/forms. Anyone on staff can look; only admins can change forms.
+// Mounted at /api/v1/admin/forms. Staff (SUPER_ADMIN, ADMIN) only.
 const FormRoutes = Router();
-const canView = requireRole("SUPER_ADMIN", "ADMIN", "WELFARE");
-const canEdit = requireRole("SUPER_ADMIN", "ADMIN");
+FormRoutes.use(verifyToken, requireRole(...STAFF_ROLES));
 
-FormRoutes.use(verifyToken);
+FormRoutes.get("/meta", getBuilderMeta);
+FormRoutes.post("/validate", validateStructure);
 
-FormRoutes.get("/meta", canView, getBuilderMeta);
-FormRoutes.post("/validate", canView, validateStructure);
+FormRoutes.get("/templates", listTemplates);
+FormRoutes.post("/templates", createTemplate);
+FormRoutes.get("/templates/:templateId", getTemplate);
+FormRoutes.put("/templates/:templateId", updateTemplate);
+FormRoutes.delete("/templates/:templateId", deleteTemplate);
 
-FormRoutes.get("/templates", canView, listTemplates);
-FormRoutes.post("/templates", canEdit, createTemplate);
-FormRoutes.get("/templates/:templateId", canView, getTemplate);
-FormRoutes.put("/templates/:templateId", canEdit, updateTemplate);
-FormRoutes.delete("/templates/:templateId", canEdit, deleteTemplate);
-
-FormRoutes.get("/", canView, listForms);
-FormRoutes.post("/", canEdit, createForm);
-FormRoutes.get("/:formId/:year", canView, getForm);
-FormRoutes.put("/:formId/:year", canEdit, updateForm);
-FormRoutes.delete("/:formId/:year", canEdit, deleteForm);
-FormRoutes.post("/:formId/:year/publish", canEdit, publishForm);
-FormRoutes.post("/:formId/:year/close", canEdit, closeForm);
-FormRoutes.post("/:formId/:year/unpublish", canEdit, unpublishForm);
-FormRoutes.post("/:formId/:year/save-as-template", canEdit, saveFormAsTemplate);
+FormRoutes.get("/", listForms);
+FormRoutes.post("/", createForm);
+FormRoutes.get("/:formId/:year", getForm);
+FormRoutes.put("/:formId/:year", updateForm);
+FormRoutes.delete("/:formId/:year", deleteForm);
+FormRoutes.post("/:formId/:year/publish", publishForm);
+FormRoutes.post("/:formId/:year/close", closeForm);
+FormRoutes.post("/:formId/:year/unpublish", unpublishForm);
+FormRoutes.post("/:formId/:year/save-as-template", saveFormAsTemplate);
 
 export default FormRoutes;

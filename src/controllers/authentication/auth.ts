@@ -236,7 +236,7 @@ export const verifyOTP = async (req: Request, res: Response, next: NextFunction)
   }
 };
 
-/** SUPER_ADMIN only: change another user's role (ADMIN, WELFARE or USER). */
+/** SUPER_ADMIN only: change another user's role (ADMIN or USER). */
 export const changeUserRole = async (req: Request<{ userid: string }>, res: Response, next: NextFunction) => {
   try {
     const { error, value } = validateRoleChange(req.body);

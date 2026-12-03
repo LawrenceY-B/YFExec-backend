@@ -11,6 +11,7 @@ import {
   upcomingBirthdays,
   uploadExcel,
 } from "../controllers/users/users";
+import { STAFF_ROLES } from "../interfaces/IUser";
 import { requireRole, verifyToken } from "../middlewares/auth.handler";
 
 const storage = multer.memoryStorage();
@@ -19,7 +20,7 @@ const UserRoutes = Router();
 
 // Every member route exposes or changes personal data. Anyone can register (as USER),
 // so a login alone isn't enough: the account must also hold a staff role.
-UserRoutes.use(verifyToken, requireRole("SUPER_ADMIN", "ADMIN", "WELFARE"));
+UserRoutes.use(verifyToken, requireRole(...STAFF_ROLES));
 
 UserRoutes.post("/add", addMember);
 UserRoutes.put("/update/:id", editMembers);
