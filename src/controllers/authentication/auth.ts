@@ -1,69 +1,104 @@
 import bcrypt from "bcrypt";
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { v4 as uuidv4 } from "uuid";
 import { IUser } from "../../interfaces/IUser";
+import { getJwtSecret } from "../../middlewares/auth.handler";
 import OTPData from "../../models/otp.model";
 import UserData from "../../models/user.model";
 import {
   ValidateSignUp,
   generateOTP,
+  validateRoleChange,
   generateToken,
   sendMail,
   sendMailOTP,
   sendSMS,
 } from "../../services/auth.service";
 
+/** Returns the value only if it is a non-empty string (blocks `{ "$ne": null }`-style query injection). */
+const asString = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+const normalisePhone = (phone: string) => (phone.startsWith("0") ? phone.replace("0", "+233") : phone);
+
+const signUserToken = (user: { _id: unknown; user_id: string; name: string; email: string; phone: string; role: string }) =>
+  jwt.sign(
+    {
+      mongoID: user._id,
+      userId: user.user_id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+    },
+    getJwtSecret(),
+    { expiresIn: "12h", algorithm: "HS512" }
+  );
+
+/** Creates a fresh OTP for the user, replacing any earlier one so the latest code is always the valid one. */
+const issueOTP = async (userId: string): Promise<string> => {
+  const otp = await generateOTP();
+  const hashedOTP = await bcrypt.hash(otp, 12);
+  await OTPData.deleteMany({ user_id: userId });
+  await new OTPData({ user_id: userId, otp: hashedOTP }).save();
+  return otp;
+};
+
+/** Checks the user's current OTP and deletes it if it matches. */
+const consumeOTP = async (userId: string, otp: string): Promise<"ok" | "expired" | "invalid"> => {
+  const record = await OTPData.findOne({ user_id: userId }).sort({ createdAt: -1 });
+  if (!record) return "expired";
+  const valid = await bcrypt.compare(otp, record.otp);
+  if (!valid) return "invalid";
+  await OTPData.deleteMany({ user_id: userId });
+  return "ok";
+};
+
 export const register = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { error } = ValidateSignUp(req.body);
+    const { error, value } = ValidateSignUp(req.body);
     if (error) {
-      res.status(400).json({ success: false, message: error.details[0].message });
+      return res.status(400).json({ success: false, message: error.details[0].message });
     }
-    const { name, email, phone, role } = req.body;
-    let phonenumber = phone as string;
-    if (phonenumber.startsWith("0")) {
-      phonenumber = phonenumber.replace("0", "+233");
-    }
-    const u = await UserData.find({
+    const { name, email, phone } = value;
+    const phonenumber = normalisePhone(phone as string);
+    const existing = await UserData.find({
       $or: [{ phone: phonenumber }, { email: email }],
     });
-    if (u.length >= 1) return res.status(403).json({ success: false, message: "Phone already in use" });
-    const key = await generateToken();
-    let token = key;
+    if (existing.length >= 1)
+      return res.status(403).json({ success: false, message: "Phone number or email already in use" });
+    const token = await generateToken();
     const user: IUser = {
       name: name,
       email: email,
       password: null,
       phone: phonenumber,
-      role: role,
-      user_id: uuidv4(),
+      role: "USER",
+      user_id: crypto.randomUUID(),
       isVerified: false,
       verificationToken: token,
     };
 
-    const newUser = new UserData(user);
-    let userid = newUser.user_id;
-    const saveUser = await newUser.save();
-    if (!saveUser) res.status(400).json({ success: false, message: "user not saved" });
+    const saveUser = await new UserData(user).save();
+    if (!saveUser) return res.status(400).json({ success: false, message: "user not saved" });
 
-    // const text = `Your verification code is ${otp}.\n\nThis password will expire in 5 minutes.\n\n`;
-    // sendSMS(phonenumber, text);
-    sendMail(email, token, userid, name);
-    res.status(200).json({ success: true, message: "user saved" });
+    // Fire-and-forget, but never let a failed email become an unhandled rejection.
+    sendMail(email, token, user.user_id, name).catch((err) => console.error("Failed to send verification email:", err));
+    return res.status(200).json({ success: true, message: "user saved" });
   } catch (error) {
     next(error);
   }
 };
 export const verify = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { token, userid } = req.query;
+    const token = asString(req.query.token);
+    const userid = asString(req.query.userid);
     if (!token || !userid) return res.status(400).json({ success: false, message: "invalid token" });
 
     const user = await UserData.findOne({ user_id: userid });
     if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
     if (user.isVerified) return res.status(400).json({ success: true, message: "User Already Verified" });
-    let update = {
+    const update = {
       isVerified: true,
       verificationToken: null,
     };
@@ -74,7 +109,7 @@ export const verify = async (req: Request, res: Response, next: NextFunction) =>
         verificationToken: token,
       },
       update,
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!verification) return res.status(400).json({ success: false, message: "Something went wrong" });
     const data = {
@@ -83,7 +118,7 @@ export const verify = async (req: Request, res: Response, next: NextFunction) =>
       isVerified: verification.isVerified,
     };
 
-    res.status(200).json({ success: true, message: "user verified", data: data });
+    return res.status(200).json({ success: true, message: "user verified", data: data });
   } catch (error) {
     next(error);
   }
@@ -91,97 +126,84 @@ export const verify = async (req: Request, res: Response, next: NextFunction) =>
 
 export const login = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { email, password } = req.body;
+    const email = asString(req.body.email);
+    const password = asString(req.body.password);
+    if (!email || !password) return res.status(400).json({ success: false, message: "Email and password are required" });
 
     const user = await UserData.findOne({ email: email });
     if (!user) return res.status(400).json({ success: false, message: "User does not exist" });
-    const validPassword = await bcrypt.compare(password, user.password as string);
+    if (!user.password) return res.status(400).json({ success: false, message: "Password has not been set" });
+    const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) return res.status(400).json({ success: false, message: "Wrong Password" });
     if (!user.isVerified) return res.status(400).json({ success: false, message: "User not verified" });
 
-    const secret = process.env.JWTSECRETKEY as string;
-    const token = jwt.sign(
-      {
-        mongoID: user._id,
-        userId: user.user_id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
-      `${secret}`,
-      { expiresIn: "12h", algorithm: "HS512" }
-    );
-
-    res.status(200).json({ success: true, message: "user logged in", data: token });
+    return res.status(200).json({ success: true, message: "user logged in", data: signUserToken(user) });
   } catch (error) {
     next(error);
   }
 };
 
+/**
+ * Sets or resets a password. Requires a valid OTP for the user (obtained from
+ * /signin-email or /signin-phone), so knowing a user_id alone is not enough.
+ */
 export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { userid, password } = req.body;
-    if (!userid || !password) return res.status(400).json({ success: false, message: "Missing details ‼️" });
+    const userid = asString(req.body.userid);
+    const password = asString(req.body.password);
+    const otp = asString(req.body.otp);
+    if (!userid || !password || !otp) return res.status(400).json({ success: false, message: "Missing details ‼️" });
+    if (password.length < 8)
+      return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
+
+    const user = await UserData.findOne({ user_id: userid });
+    if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
+    if (!user.isVerified) return res.status(400).json({ success: false, message: "User not verified" });
+
+    const otpResult = await consumeOTP(userid, otp);
+    if (otpResult === "expired") return res.status(400).json({ success: false, message: "OTP Expired" });
+    if (otpResult === "invalid") return res.status(400).json({ success: false, message: "Invalid OTP" });
+
     const hashedPassword = await bcrypt.hash(password, 12);
-    const update = {
-      password: hashedPassword,
-    };
-    const reset = await UserData.findOneAndUpdate({ user_id: userid }, update, {
-      new: true,
-    });
+    const reset = await UserData.findOneAndUpdate(
+      { user_id: userid },
+      { password: hashedPassword },
+      { returnDocument: "after" }
+    );
     if (!reset) return res.status(400).json({ success: false, message: "Something went wrong" });
-    console.log(reset);
-    res.status(200).json({ success: true, message: "Password Reset Successful" });
+    return res.status(200).json({ success: true, message: "Password Reset Successful" });
   } catch (error) {
     next(error);
   }
 };
 export const signinwithPhone = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { phone } = req.body;
-    let phonenumber = phone as string;
-    if (phonenumber.startsWith("0")) {
-      phonenumber = phonenumber.replace("0", "+233");
-    }
+    const phone = asString(req.body.phone);
+    if (!phone) return res.status(400).json({ success: false, message: "Phone number is required" });
+    const phonenumber = normalisePhone(phone);
     const user = await UserData.findOne({ phone: phonenumber });
     if (!user) return res.status(400).json({ success: false, message: "Phone number does not exist" });
 
-    const otp = await generateOTP();
-    const hashedOTP = await bcrypt.hash(otp, 12);
-
-    const newOTP = new OTPData({
-      user_id: user.user_id,
-      otp: hashedOTP,
-    });
-    const saveOTP = await newOTP.save();
-    if (!saveOTP) res.status(400).json({ success: false, message: "OTP not saved" });
-
+    const otp = await issueOTP(user.user_id);
     const text = `Your verification code is ${otp}.\n\nThis password will expire in 5 minutes.\n\n`;
-    await sendSMS(phonenumber, text);
-    res.status(200).json({ success: true, message: "OTP sent" });
+    const sms = await sendSMS(phonenumber, text);
+    if (!sms.success) return res.status(502).json({ success: false, message: "Could not send OTP" });
+    return res.status(200).json({ success: true, message: "OTP sent" });
   } catch (error) {
     next(error);
   }
 };
 export const signinwithEmail = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { email } = req.body;
+    const email = asString(req.body.email);
+    if (!email) return res.status(400).json({ success: false, message: "Email is required" });
 
     const user = await UserData.findOne({ email: email });
-    if (!user) return res.status(400).json({ success: false, message: "Phone number does not exist" });
+    if (!user) return res.status(400).json({ success: false, message: "Email does not exist" });
 
-    const otp = await generateOTP();
-    const hashedOTP = await bcrypt.hash(otp, 12);
-
-    const newOTP = new OTPData({
-      user_id: user.user_id,
-      otp: hashedOTP,
-    });
-    const saveOTP = await newOTP.save();
-    if (!saveOTP) res.status(400).json({ success: false, message: "OTP not saved" });
+    const otp = await issueOTP(user.user_id);
     sendMailOTP(email, otp, user.name);
-    res.status(200).json({ success: true, message: "OTP sent" });
+    return res.status(200).json({ success: true, message: "OTP sent" });
   } catch (error) {
     next(error);
   }
@@ -189,9 +211,8 @@ export const signinwithEmail = async (req: Request, res: Response, next: NextFun
 
 export const getALLUsers = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const users = await UserData.find().select("name email phone user_id");
-    if (!users) return res.status(400).json({ success: false, message: "Something went wrong" });
-    res.status(200).json({ success: true, message: "users found", data: users });
+    const users = await UserData.find().select("name email phone user_id role isVerified -_id");
+    return res.status(200).json({ success: true, message: "users found", data: users });
   } catch (error) {
     next(error);
   }
@@ -199,31 +220,45 @@ export const getALLUsers = async (req: Request, res: Response, next: NextFunctio
 
 export const verifyOTP = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const secret = process.env.JWT_SECRET as string;
-    const { userid, otp } = req.body;
+    const userid = asString(req.body.userid);
+    const otp = asString(req.body.otp);
     if (!userid || !otp) return res.status(400).json({ success: false, message: "Missing details ‼️" });
-    const findOTP = await OTPData.findOne({ user_id: userid });
-    if (!findOTP) return res.status(400).json({ success: false, message: "OTP Expired" });
-    const validOTP = await bcrypt.compare(otp, findOTP.otp);
-    if (!validOTP) return res.status(400).json({ success: false, message: "Invalid OTP" });
     const user = await UserData.findOne({ user_id: userid });
     if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
-    const clearOTP = await OTPData.findOneAndDelete({ user_id: userid });
-    if (!clearOTP) {
-      return res.status(400).json({ success: false, message: "Something went wrong" });
-    }
-    const token = jwt.sign(
-      {
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
-      `${secret}`,
-      { expiresIn: "12h", algorithm: "HS512" }
-    );
 
-    return res.status(200).json({ success: true, message: "OTP Verified", token: token });
+    const otpResult = await consumeOTP(userid, otp);
+    if (otpResult === "expired") return res.status(400).json({ success: false, message: "OTP Expired" });
+    if (otpResult === "invalid") return res.status(400).json({ success: false, message: "Invalid OTP" });
+
+    return res.status(200).json({ success: true, message: "OTP Verified", token: signUserToken(user) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** SUPER_ADMIN only: change another user's role (ADMIN or USER). */
+export const changeUserRole = async (req: Request<{ userid: string }>, res: Response, next: NextFunction) => {
+  try {
+    const { error, value } = validateRoleChange(req.body);
+    if (error) return res.status(400).json({ success: false, message: error.details[0].message });
+    const { userid } = req.params;
+
+    if (userid === req.user.userId) {
+      return res.status(400).json({ success: false, message: "You can't change your own role" });
+    }
+    const target = await UserData.findOne({ user_id: userid });
+    if (!target) return res.status(404).json({ success: false, message: "User Does Not Exist" });
+    if (target.role === "SUPER_ADMIN") {
+      return res.status(403).json({ success: false, message: "The super admin's role can't be changed here" });
+    }
+
+    target.role = value.role;
+    await target.save();
+    return res.status(200).json({
+      success: true,
+      message: `${target.name} is now ${value.role}`,
+      data: { user_id: target.user_id, name: target.name, email: target.email, role: target.role },
+    });
   } catch (error) {
     next(error);
   }

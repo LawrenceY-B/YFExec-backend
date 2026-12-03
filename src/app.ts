@@ -1,41 +1,67 @@
+import cors from "cors";
 import "dotenv/config";
-import express, { NextFunction, Request, Response } from "express";
+import express from "express";
 import { createServer } from "http";
 import { DB_Connection } from "./database/db";
 import ErrorHandler from "./middlewares/ErrorHandler";
-import cors from "cors";
-
 
 // import { initiateClient } from "./middlewares/redis";
-import { sendBirthdayWishes } from "./controllers/users/users";
 import AuthRoutes from "./routes/auth.routes";
 import CampRoutes from "./routes/camp.routes";
+import FormRoutes from "./routes/forms.routes";
+import { scheduleBirthdayReminders } from "./services/birthday.service";
+import { setupFormBuilder } from "./services/formSetup.service";
 import UserRoutes from "./routes/user.routes";
 
-const port = process.env.PORT;
-const app = express();
-const server = createServer(app);
-app.use(express.json());
+/**
+ * CORS_ORIGINS: comma-separated list of allowed frontend origins,
+ * e.g. "https://yfexec.example.com,http://localhost:3000".
+ * If unset, every origin is allowed (with a warning) so existing deployments keep working.
+ */
+const corsOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+if (corsOrigins.length === 0 && process.env.NODE_ENV !== "test") {
+  console.warn("CORS_ORIGINS is not set; allowing requests from any origin.");
+}
 
-app.use(cors({
-  origin: "*", // In production, specify your frontend domain
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
+export const app = express();
+app.use(express.json());
+// Express 5 leaves req.body undefined when there is no JSON body; keep the Express 4 behaviour.
+app.use((req, _res, next) => {
+  if (req.body === undefined) req.body = {};
+  next();
+});
+
+app.use(
+  cors({
+    origin: corsOrigins.length > 0 ? corsOrigins : "*",
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 app
   .use("/api/members", UserRoutes)
   .use("/api/camp", CampRoutes)
-  .use("/api/v1/admin/auth", AuthRoutes);
+  .use("/api/v1/admin/auth", AuthRoutes)
+  .use("/api/v1/admin/forms", FormRoutes);
 
-app.all("*", (req, res) => {
+app.use((req, res) => {
   const userUrl = req.url;
   res.status(404).json({ message: "Page Not Found", url: userUrl });
 });
 app.use(ErrorHandler);
 
-const httpserver = server.listen(port, async () => {
-  await DB_Connection();
-  // await initiateClient()
-  sendBirthdayWishes();
-  console.log(`server is running on port ${port}`);
-});
+// Only start the server when run directly (not when imported by tests).
+if (require.main === module) {
+  const port = process.env.PORT;
+  const server = createServer(app);
+  server.listen(port, async () => {
+    await DB_Connection();
+    // await initiateClient()
+    scheduleBirthdayReminders();
+    setupFormBuilder().catch((err) => console.error("Form builder setup failed:", err));
+    console.log(`server is running on port ${port}`);
+  });
+}

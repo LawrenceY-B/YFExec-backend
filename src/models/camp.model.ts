@@ -1,12 +1,22 @@
 import { Schema, model } from "mongoose";
-import { ICampFormPayload, IFormSchema } from "../interfaces/camp";
+import { FORM_STATUSES, ICampFormPayload, IFormSchema } from "../interfaces/camp";
 
-const CampFormSchema = new Schema<IFormSchema>({
-  formId: { type: String, required: true },
-  year: { type: Number, required: true },
-  schema: { type: Object, required: true },
-  isActive: { type: Boolean, default: true },
-});
+const CampFormSchema = new Schema<IFormSchema>(
+  {
+    formId: { type: String, required: true },
+    year: { type: Number, required: true },
+    schema: { type: Object, required: true },
+    status: { type: String, enum: FORM_STATUSES, default: "draft" },
+    isActive: { type: Boolean, default: false },
+    version: { type: Number, default: 1 },
+    createdBy: { type: String },
+    updatedBy: { type: String },
+    publishedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+// One form per type per year.
+CampFormSchema.index({ formId: 1, year: 1 }, { unique: true });
 
 const campFormData = model<IFormSchema>("youthCampForms", CampFormSchema);
 
@@ -16,6 +26,7 @@ const CampAttendeesSchema = new Schema<ICampFormPayload>({
   details: { type: Object, required: true },
   submittedAt: { type: Date, default: Date.now },
 });
+CampAttendeesSchema.index({ formId: 1, year: 1 });
 
 const CampAttendeesData = model<ICampFormPayload>("youthCampAttendees", CampAttendeesSchema);
 

@@ -1,8 +1,10 @@
 import express from "express";
-import { register } from "ts-node";
+import { requireRole, verifyToken } from "../middlewares/auth.handler";
 import {
+  changeUserRole,
   getALLUsers,
   login,
+  register,
   resetPassword,
   signinwithEmail,
   signinwithPhone,
@@ -18,7 +20,8 @@ AuthRoutes.get("/verify", verify);
 AuthRoutes.post("/signin-phone", signinwithPhone);
 AuthRoutes.post("/signin-email", signinwithEmail);
 AuthRoutes.post("/signin-password", login);
-AuthRoutes.get("/getusers", getALLUsers);
+AuthRoutes.get("/getusers", verifyToken, requireRole("SUPER_ADMIN", "ADMIN"), getALLUsers);
+AuthRoutes.put("/users/:userid/role", verifyToken, requireRole("SUPER_ADMIN"), changeUserRole);
 AuthRoutes.post("/verify-otp", verifyOTP);
 // AuthRoutes.get('/otpfetcher', async (req:Request, res:Response)=>{
 //     try {

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import * as redis from "redis";
 
-const REDIS_URI: string = "redis://localhost:6379";
+const REDIS_URI: string = process.env.REDIS_URL || "redis://localhost:6379";
 
 const RedisClient = redis.createClient({ url: REDIS_URI });
 
@@ -17,8 +17,9 @@ export const initiateClient = async () => {
     throw new Error(error);
   }
 };
-export const checkCache = async (req: Request, res: Response, next: NextFunction) => {
+export const checkCache = async (req: Request<{ firstname: string }>, res: Response, next: NextFunction) => {
   try {
+    if (!RedisClient.isReady) return next();
     const { firstname } = req.params;
     const data = await RedisClient.get(firstname);
     if (!data) {
@@ -32,24 +33,24 @@ export const checkCache = async (req: Request, res: Response, next: NextFunction
   }
 };
 
-export const writeData = (key: string, data: string, option: redis.SetOptions) => {
-  return new Promise<void>(async (resolve, reject) => {
-    try {
-      if (RedisClient.isOpen) {
-        await RedisClient.set(key, data, option);
-        resolve();
-      } else {
-        reject("Client is not connected");
-      }
-    } catch (error: any) {
-      throw new Error(error);
-    }
-  });
+/**
+ * Best-effort cache write. Never throws or rejects: caching is optional, and an
+ * unhandled rejection here would take the whole process down.
+ */
+export const writeData = async (key: string, data: string, option: redis.SetOptions): Promise<boolean> => {
+  if (!RedisClient.isReady) return false;
+  try {
+    await RedisClient.set(key, data, option);
+    return true;
+  } catch (error) {
+    console.warn("Redis write failed:", error);
+    return false;
+  }
 };
 export const retriveData = async (key: string) => {
-  if (!RedisClient) {
-    console.log("Redis Client is not initialized.");
-    throw new Error("Redis Client is not initialized.");
+  if (!RedisClient.isReady) {
+    console.log("Redis Client is not connected.");
+    return null;
   }
 
   const cachedData = await RedisClient.get(key);
