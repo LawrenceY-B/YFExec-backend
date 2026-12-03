@@ -256,7 +256,7 @@ async function seed() {
     const formId = "camp-registration";
 
     await campFormData.deleteMany({ formId, year });
-    await new campFormData({ formId, year, schema, status: "published", isActive: true, version: 1, createdBy: "seed script" }).save();
+    await new campFormData({ formId, year, schema, status: "published", isActive: true, version: 1, createdBy: "seed script", eventStartsOn: config.startDate, eventEndsOn: config.endDate }).save();
     console.log(`✅ Camp ${year} form seeded successfully!`);
     await mongoose.disconnect();
     process.exit(0);

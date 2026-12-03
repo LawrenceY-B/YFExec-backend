@@ -18,6 +18,9 @@ export interface IFormSchema {
   opensAt?: Date | null;
   /** Registration stops at this moment (UTC). null: open until someone clicks Close. */
   closesAt?: Date | null;
+  /** First and last day of the camp itself, YYYY-MM-DD (calendar dates, no time). */
+  eventStartsOn?: string | null;
+  eventEndsOn?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

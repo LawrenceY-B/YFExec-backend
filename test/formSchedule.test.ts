@@ -281,3 +281,85 @@ describe("public endpoints", () => {
     assert.equal(res.body.closedAt, closesAt.toISOString());
   });
 });
+
+describe("camp dates", () => {
+  const current = { closesAt: null, eventStartsOn: null, eventEndsOn: null };
+
+  it("are optional on the schedule body: omitted means unchanged, null clears", () => {
+    const omitted = validateSchedule({ opensAt: null, closesAt: null }, current, NOW);
+    assert.deepEqual(omitted.value, { opensAt: null, closesAt: null });
+    const set = validateSchedule(
+      { opensAt: null, closesAt: null, eventStartsOn: "2027-01-01", eventEndsOn: "2027-01-04" },
+      current,
+      NOW
+    );
+    assert.equal(set.value?.eventStartsOn, "2027-01-01");
+    assert.equal(set.value?.eventEndsOn, "2027-01-04");
+    const cleared = validateSchedule({ opensAt: null, closesAt: null, eventStartsOn: null }, current, NOW);
+    assert.equal(cleared.value?.eventStartsOn, null);
+  });
+
+  it("must be real YYYY-MM-DD dates, ending on or after the start", () => {
+    const paths = (b: object, cur: any = current) =>
+      validateSchedule({ opensAt: null, closesAt: null, ...b }, cur, NOW).problems.map((p) => p.path);
+    assert.deepEqual(paths({ eventStartsOn: "2027-02-30" }), ["eventStartsOn"]);
+    assert.deepEqual(paths({ eventEndsOn: "1 Jan 2027" }), ["eventEndsOn"]);
+    assert.deepEqual(paths({ eventStartsOn: "2027-01-04", eventEndsOn: "2027-01-01" }), ["eventEndsOn"]);
+    assert.deepEqual(paths({ eventStartsOn: "2027-01-01", eventEndsOn: "2027-01-01" }), []); // one-day camp
+    // Checked against the stored start when only the end is sent:
+    assert.deepEqual(paths({ eventEndsOn: "2026-12-31" }, { ...current, eventStartsOn: "2027-01-01" }), ["eventEndsOn"]);
+  });
+
+  it("formats nicely for emails", () => {
+    const { formatCampDates } = require("../src/services/formSchedule.service");
+    assert.equal(formatCampDates("2027-01-01", "2027-01-04"), "Friday 1 – Monday 4 January 2027");
+    assert.equal(formatCampDates("2026-12-31", "2027-01-03"), "Thursday 31 December 2026 – Sunday 3 January 2027");
+    assert.equal(formatCampDates("2027-03-30", "2027-04-02"), "Tuesday 30 March – Friday 2 April 2027");
+    assert.equal(formatCampDates("2027-01-02", null), "Saturday 2 January 2027");
+    assert.equal(formatCampDates(null, null), null);
+  });
+
+  it("are returned by the public form and staff endpoints", async () => {
+    (campFormData as any).findOne = () => query(formDoc({ eventStartsOn: "2027-01-01", eventEndsOn: "2027-01-04" }));
+    const pub = await request(app).get("/api/camp/get-questions/2027/camp-registration");
+    assert.equal(pub.body.data.eventStartsOn, "2027-01-01");
+    assert.equal(pub.body.data.eventEndsOn, "2027-01-04");
+
+    const auth = admin();
+    (CampAttendeesData as any).countDocuments = async () => 0;
+    const staff = await request(app).get("/api/v1/admin/forms/camp-registration/2027").set("Authorization", auth);
+    assert.equal(staff.body.data.eventStartsOn, "2027-01-01");
+  });
+
+  it("are saved through the schedule endpoint", async () => {
+    const auth = admin();
+    let set: any;
+    (campFormData as any).findOne = () => query(formDoc());
+    (campFormData as any).findOneAndUpdate = (_f: any, u: any) => {
+      set = u.$set;
+      return query(formDoc({ ...u.$set, version: 8 }));
+    };
+    (CampAttendeesData as any).countDocuments = async () => 0;
+    const res = await request(app)
+      .put("/api/v1/admin/forms/camp-registration/2027/schedule")
+      .set("Authorization", auth)
+      .send({ opensAt: null, closesAt: null, eventStartsOn: "2027-01-01", eventEndsOn: "2027-01-04", version: 7 });
+    assert.equal(res.status, 200);
+    assert.equal(set.eventStartsOn, "2027-01-01");
+    assert.equal(res.body.data.eventEndsOn, "2027-01-04");
+  });
+
+  it("copying a form clears them", async () => {
+    const auth = admin();
+    let saved: any;
+    (campFormData as any).exists = async () => null;
+    (campFormData as any).findOne = () => query(formDoc({ year: 2026, eventStartsOn: "2026-01-01", eventEndsOn: "2026-01-04" }));
+    (campFormData as any).prototype.save = async function () {
+      saved = this;
+      return this;
+    };
+    await request(app).post("/api/v1/admin/forms").set("Authorization", auth).send({ formId: "camp-registration", year: 2027, copyFromYear: 2026 });
+    assert.equal(saved.eventStartsOn, null);
+    assert.equal(saved.eventEndsOn, null);
+  });
+});

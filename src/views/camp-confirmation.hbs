@@ -25,6 +25,24 @@
   before camp.
 </p>
 
+{{#if campDates}}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 28px">
+    <tr>
+      <td style="background: #ede7de; border-radius: 18px; padding: 18px 22px">
+        <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #535c66">
+          Camp dates
+        </p>
+        <p
+          class="serif"
+          style="margin: 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-size: 24px; line-height: 1.2; color: #0e141d"
+        >
+          {{campDates}}
+        </p>
+      </td>
+    </tr>
+  </table>
+{{/if}}
+
 {{#if isMinor}}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 28px">
     <tr>

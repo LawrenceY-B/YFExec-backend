@@ -78,6 +78,7 @@ export const sendCampRegistrationConfirmation = async (
     year: number,
     isMinor: boolean = false,
     prospectusUrl: string,
+    campDates?: string | null,
     templatePath?: string
 ) => {
     return await sendEmail({
@@ -89,6 +90,7 @@ export const sendCampRegistrationConfirmation = async (
             year,
             isMinor,
             prospectusUrl,
+            campDates: campDates || null,
             preheader: isMinor
                 ? `You're registered for Camp ${year}. One more step: a parent or guardian needs to sign the consent form.`
                 : `You're registered for Camp ${year}. We'll be in touch with everything you need.`,

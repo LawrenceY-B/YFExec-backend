@@ -133,6 +133,16 @@ Each form has two optional dates, stored in UTC and sent as ISO 8601 strings wit
 | `opensAt` | Registration starts at this moment. `null`: as soon as the form is published. |
 | `closesAt` | Registration stops at this moment. `null`: open until someone clicks Close. |
 
+The camp's own dates are separate, optional calendar dates (`YYYY-MM-DD`, no time or timezone):
+
+| Field | Meaning |
+|---|---|
+| `eventStartsOn` | First day of camp, e.g. `"2027-01-01"` |
+| `eventEndsOn` | Last day of camp, e.g. `"2027-01-04"`. Same day or after `eventStartsOn` |
+
+When set, the camp confirmation email shows them ("Friday 1 – Monday 4 January 2027"). They don't
+affect whether registration is open.
+
 Every form response also has a computed **`registrationState`**:
 
 | `registrationState` | When |
@@ -197,9 +207,9 @@ Built-in templates are always present:
 | DELETE | `/:formId/:year` | Not while published, and not with registrations |
 
 Every response that returns a form (`GET`, `PUT`, schedule, publish, close, unpublish) includes
-`opensAt`, `closesAt` and `registrationState`.
+`opensAt`, `closesAt`, `eventStartsOn`, `eventEndsOn` and `registrationState`.
 
-Create body. A new form always starts with `opensAt` and `closesAt` set to `null`, including when
+Create body. A new form always starts with all four dates set to `null`, including when
 copying last year's form (its dates would be in the past). Send `formId` and `year`, plus
 **at most one** starting point:
 
@@ -215,15 +225,19 @@ copying last year's form (its dates would be in the past). Send `formId` and `ye
 #### `PUT /:formId/:year/schedule`
 
 ```json
-{ "opensAt": "2026-11-01T08:00:00.000Z", "closesAt": "2026-12-20T23:59:00.000Z", "version": 7 }
+{ "opensAt": "2026-11-01T08:00:00.000Z", "closesAt": "2026-12-20T23:59:00.000Z",
+  "eventStartsOn": "2027-01-01", "eventEndsOn": "2027-01-04", "version": 7 }
 ```
 
-- Both keys are required. Send `null` to clear a date, and send the current value to leave it unchanged.
+- `opensAt` and `closesAt` are required. Send `null` to clear a date, and send the current value to leave it unchanged.
+- `eventStartsOn` and `eventEndsOn` are optional. Leave a key out to keep its stored value, or send `null` to clear it.
 - `version` works as for `PUT /:formId/:year`: a stale version gets `409` with `currentVersion`,
   `updatedBy` and `updatedAt`.
 - Allowed in any status, so next year's form can be scheduled while it's still a draft.
 - `400` with `errors` (paths `opensAt` / `closesAt`, or `version`) when:
   - a value isn't an ISO date with a timezone, or `null`;
+  - an event date isn't a real `YYYY-MM-DD` date, or `eventEndsOn` is before `eventStartsOn` (paths
+    `eventStartsOn` / `eventEndsOn`);
   - both are set and `closesAt` isn't after `opensAt`;
   - a **new** `closesAt` is in the past. Use Close to stop registration now. A `closesAt` sent unchanged
     may already be in the past, so you can still edit `opensAt` on an ended form.
@@ -238,8 +252,8 @@ No auth.
 
 - `GET /api/camp/get-questions/:year/camp-registration`
   - While `registrationState` is `open`: `200` with
-    `data: { year, formId, formTitle, description, prospectusUrl, sections, opensAt, closesAt }`.
-    Use `closesAt` to show "Registration closes 20 December".
+    `data: { year, formId, formTitle, description, prospectusUrl, sections, opensAt, closesAt, eventStartsOn, eventEndsOn }`.
+    Use `closesAt` to show "Registration closes 20 December", and the event dates to show when camp is.
   - Otherwise, `404` with `responseCode: "A04"`, a readable `message`, and a `reason`:
 
     | `reason` | When | Extra field |

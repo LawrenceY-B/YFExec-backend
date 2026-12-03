@@ -57,6 +57,8 @@ const present = (form: IFormSchema, submissions: number) => ({
   publishedAt: form.publishedAt ?? null,
   opensAt: toIso(form.opensAt),
   closesAt: toIso(form.closesAt),
+  eventStartsOn: form.eventStartsOn ?? null,
+  eventEndsOn: form.eventEndsOn ?? null,
   registrationState: registrationState(form),
   warnings: missingCoreFields(form.formId as FormType, form.schema),
 });
@@ -291,6 +293,8 @@ export const createForm = async (req: Request, res: Response, next: NextFunction
       // Never carried over from a template or last year's form: those dates would be in the past.
       opensAt: null,
       closesAt: null,
+      eventStartsOn: null,
+      eventEndsOn: null,
       createdBy: actor(req),
       updatedBy: actor(req),
     }).save();
@@ -357,7 +361,9 @@ export const updateForm = async (req: Request<FormParams>, res: Response, next: 
 };
 
 /**
- * Sets when registration opens and closes. Body: { opensAt, closesAt, version }; null clears a date.
+ * Sets when registration opens and closes, and optionally the camp's own dates.
+ * Body: { opensAt, closesAt, version, eventStartsOn?, eventEndsOn? }; null clears a date,
+ * and an omitted event date is left as it is.
  * Allowed in any status, so next year's form can be scheduled while still a draft.
  */
 export const scheduleForm = async (req: Request<FormParams>, res: Response, next: NextFunction) => {

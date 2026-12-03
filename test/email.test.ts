@@ -51,6 +51,16 @@ describe("email templates render", () => {
     });
     assert.match(adult, /Kofi/);
     assert.match(adult, /https:\/\/example.com\/p/);
+    assert.ok(!adult.includes("Camp dates"));
+    const dated = await render("camp-confirmation", {
+      firstName: "Kofi",
+      year: 2027,
+      isMinor: false,
+      prospectusUrl: "x",
+      campDates: "Friday 1 – Monday 4 January 2027",
+    });
+    assert.match(dated, /Camp dates/);
+    assert.match(dated, /Friday 1 – Monday 4 January 2027/);
     const minor = await render("camp-confirmation", { firstName: "Yaw", year: 2027, isMinor: true, prospectusUrl: "x" });
     assert.match(minor, /consent form/);
   });

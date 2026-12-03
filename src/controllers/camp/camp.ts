@@ -5,7 +5,7 @@ import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import { validateCampFormSubmission, validateCampYearAndType } from "../../services/camp.service";
 import { sendSMS } from "../../services/auth.service";
 import { validateSubmission } from "../../services/formBuilder.service";
-import { toIso, unavailableBody } from "../../services/formSchedule.service";
+import { formatCampDates, toIso, unavailableBody } from "../../services/formSchedule.service";
 import { AttendeeRecord, buildCampAttendeesWorkbook, summarise } from "../../services/campExport.service";
 import { sendCampRegistrationConfirmation } from "../../utils/email.util";
 
@@ -22,7 +22,7 @@ export const getFormSchema = async (req: Request<{ year: string; type: string }>
     }
     const form = await campFormData
       .findOne({ year: parseInt(year), formId: type })
-      .select("schema year formId status opensAt closesAt -_id")
+      .select("schema year formId status opensAt closesAt eventStartsOn eventEndsOn -_id")
       .lean();
     // Only an open form is served; otherwise say why (not open yet, ended, or not published).
     const unavailable = unavailableBody(form);
@@ -34,6 +34,8 @@ export const getFormSchema = async (req: Request<{ year: string; type: string }>
       ...form!.schema,
       opensAt: toIso(form!.opensAt),
       closesAt: toIso(form!.closesAt),
+      eventStartsOn: form!.eventStartsOn ?? null,
+      eventEndsOn: form!.eventEndsOn ?? null,
     };
     return res.status(200).json({
       success: true,
@@ -123,7 +125,14 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
       console.error("Failed to send SMS to", details.phoneNumber, "- falling back to confirmation email.");
       // The registration is already saved, so a failed email must not turn this into an error response.
       try {
-        await sendCampRegistrationConfirmation(details.email, details.firstName, year, isBelow18(), prospectusUrl);
+        await sendCampRegistrationConfirmation(
+          details.email,
+          details.firstName,
+          year,
+          isBelow18(),
+          prospectusUrl,
+          formatCampDates(form.eventStartsOn, form.eventEndsOn)
+        );
       } catch (emailError) {
         console.error("Failed to send confirmation email to", details.email, emailError);
       }

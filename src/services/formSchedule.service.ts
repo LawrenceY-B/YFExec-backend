@@ -39,18 +39,47 @@ const parseScheduleDate = (value: unknown, path: "opensAt" | "closesAt", problem
   return new Date(value);
 };
 
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A real calendar date in YYYY-MM-DD form (rejects 2027-02-30). */
+export const isCalendarDate = (value: string) => {
+  const m = DAY.exec(value);
+  if (!m) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+
+const parseEventDate = (value: unknown, path: "eventStartsOn" | "eventEndsOn", problems: StructureProblem[]) => {
+  if (value === undefined || value === null) return value; // undefined: leave unchanged · null: clear
+  if (typeof value !== "string" || !isCalendarDate(value)) {
+    problems.push({ path, message: `${path} must be a date in YYYY-MM-DD form, or null` });
+    return undefined;
+  }
+  return value;
+};
+
+export interface ScheduleUpdate {
+  opensAt: Date | null;
+  closesAt: Date | null;
+  eventStartsOn?: string | null;
+  eventEndsOn?: string | null;
+}
+
 /**
  * Checks a schedule change. `current` is the stored schedule: a closesAt that isn't being changed may
  * already be in the past (so staff can still edit opensAt on an ended form); a new one may not.
+ * eventStartsOn / eventEndsOn are optional keys: omitted means unchanged, null clears.
  */
 export const validateSchedule = (
-  body: { opensAt?: unknown; closesAt?: unknown },
-  current: Pick<IFormSchema, "closesAt">,
+  body: { opensAt?: unknown; closesAt?: unknown; eventStartsOn?: unknown; eventEndsOn?: unknown },
+  current: Pick<IFormSchema, "closesAt" | "eventStartsOn" | "eventEndsOn">,
   now = new Date()
-): { value: { opensAt: Date | null; closesAt: Date | null }; problems: [] } | { value: null; problems: StructureProblem[] } => {
+): { value: ScheduleUpdate; problems: [] } | { value: null; problems: StructureProblem[] } => {
   const problems: StructureProblem[] = [];
   const opensAt = parseScheduleDate(body.opensAt, "opensAt", problems);
   const closesAt = parseScheduleDate(body.closesAt, "closesAt", problems);
+  const eventStartsOn = parseEventDate(body.eventStartsOn, "eventStartsOn", problems);
+  const eventEndsOn = parseEventDate(body.eventEndsOn, "eventEndsOn", problems);
   if (problems.length || opensAt === undefined || closesAt === undefined) return { value: null, problems };
 
   if (opensAt && closesAt && closesAt.getTime() <= opensAt.getTime()) {
@@ -60,7 +89,38 @@ export const validateSchedule = (
   if (closesAt && !unchanged && closesAt.getTime() <= now.getTime()) {
     problems.push({ path: "closesAt", message: "The closing date can't be in the past. Use Close to stop registration now." });
   }
-  return problems.length ? { value: null, problems } : { value: { opensAt, closesAt }, problems: [] };
+
+  // Compare the camp dates as they will be after this change. YYYY-MM-DD strings sort as dates.
+  const start = eventStartsOn === undefined ? current.eventStartsOn ?? null : eventStartsOn;
+  const end = eventEndsOn === undefined ? current.eventEndsOn ?? null : eventEndsOn;
+  if (start && end && end < start) {
+    problems.push({ path: "eventEndsOn", message: "The camp can't end before it starts" });
+  }
+
+  if (problems.length) return { value: null, problems };
+  const value: ScheduleUpdate = { opensAt, closesAt };
+  if (eventStartsOn !== undefined) value.eventStartsOn = eventStartsOn;
+  if (eventEndsOn !== undefined) value.eventEndsOn = eventEndsOn;
+  return { value, problems: [] };
+};
+
+const MONTH = (d: Date) => d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+const WEEKDAY = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+
+/**
+ * Human camp dates for emails and messages, or null if not set.
+ * "Friday 1 – Monday 4 January 2027" · "Thursday 31 December 2026 – Sunday 3 January 2027" · "Saturday 2 January 2027"
+ */
+export const formatCampDates = (start?: string | null, end?: string | null): string | null => {
+  if (!start) return null;
+  const a = new Date(`${start}T00:00:00Z`);
+  const day = (d: Date) => `${WEEKDAY(d)} ${d.getUTCDate()}`;
+  if (!end || end === start) return `${day(a)} ${MONTH(a)} ${a.getUTCFullYear()}`;
+  const b = new Date(`${end}T00:00:00Z`);
+  if (a.getUTCFullYear() !== b.getUTCFullYear())
+    return `${day(a)} ${MONTH(a)} ${a.getUTCFullYear()} – ${day(b)} ${MONTH(b)} ${b.getUTCFullYear()}`;
+  if (a.getUTCMonth() !== b.getUTCMonth()) return `${day(a)} ${MONTH(a)} – ${day(b)} ${MONTH(b)} ${b.getUTCFullYear()}`;
+  return `${day(a)} – ${day(b)} ${MONTH(b)} ${b.getUTCFullYear()}`;
 };
 
 /** Publishing (or reopening) is blocked while the deadline has already passed. */

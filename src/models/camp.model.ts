@@ -14,6 +14,8 @@ const CampFormSchema = new Schema<IFormSchema>(
     publishedAt: { type: Date, default: null },
     opensAt: { type: Date, default: null },
     closesAt: { type: Date, default: null },
+    eventStartsOn: { type: String, default: null },
+    eventEndsOn: { type: String, default: null },
   },
   { timestamps: true }
 );
