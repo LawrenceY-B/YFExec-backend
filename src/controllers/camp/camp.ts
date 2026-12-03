@@ -106,11 +106,9 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
         .json({ success: false, responseCode: ResponseCode.BAD_REQUEST, message: "Failed to save form submission" });
 
     const isMinor = isMinorAtCamp(details, form.eventStartsOn);
-    // Older forms (Camp 2026) were seeded before prospectusUrl existed.
-    const prospectusUrl = form.schema?.prospectusUrl || "http://bit.ly/48Xgpzk";
-    const message = isMinor
-      ? `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. As you are below 18 years, we will need a consent form signed by your parent/guardian before you can attend the camp. We will contact you with further details.\nKindly use this link to download the prospectus, rules and regulations, and consent form: ${prospectusUrl}`
-      : `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. We will contact you with further details.\nKindly use this link to download the prospectus and rules and regulations: ${prospectusUrl}`;
+    // Set per form in the form builder. No link means no link line (no stale fallback).
+    const prospectusUrl = form.schema?.prospectusUrl || "";
+    const message = campConfirmationSms(details.firstName, year, isMinor, prospectusUrl);
     const phone = toInternationalPhone(details.phoneNumber);
     const sms = phone ? await sendSMS(phone, message) : { success: false as const, error: "Invalid phone number" };
     if (!sms.success) {
@@ -134,6 +132,22 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
   } catch (error) {
     next(error);
   }
+};
+
+/** The registration confirmation text message. */
+export const campConfirmationSms = (firstName: string, year: number, isMinor: boolean, prospectusUrl: string) => {
+  const lines = [
+    isMinor
+      ? `Dear ${firstName}, your registration for Youth Camp ${year} has been received. As you are below 18 years, we will need a consent form signed by your parent/guardian before you can attend the camp. We will contact you with further details.`
+      : `Dear ${firstName}, your registration for Youth Camp ${year} has been received. We will contact you with further details.`,
+  ];
+  if (prospectusUrl)
+    lines.push(
+      isMinor
+        ? `Kindly use this link to download the prospectus, rules and regulations, and consent form: ${prospectusUrl}`
+        : `Kindly use this link to download the prospectus and rules and regulations: ${prospectusUrl}`
+    );
+  return lines.join("\n");
 };
 
 const FORM_ID = "camp-registration";

@@ -35,3 +35,16 @@ describe("isMinorAtCamp", () => {
     assert.equal(ageOn("2000-12-03", now), 26);
   });
 });
+
+describe("camp confirmation SMS", () => {
+  const { campConfirmationSms } = require("../src/controllers/camp/camp");
+  it("includes the form's prospectus link, and the consent note for minors", () => {
+    const t = campConfirmationSms("Ama", 2027, true, "https://drive.google.com/file/d/x/view");
+    assert.match(t, /consent form signed by your parent/);
+    assert.match(t, /https:\/\/drive\.google\.com\/file\/d\/x\/view$/);
+  });
+  it("has no link line (and no old bit.ly) when the form has no link", () => {
+    const t = campConfirmationSms("Kofi", 2027, false, "");
+    assert.ok(!/link|bit\.ly/.test(t), t);
+  });
+});
