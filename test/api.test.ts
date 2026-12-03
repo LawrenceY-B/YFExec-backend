@@ -323,3 +323,11 @@ describe("health check", () => {
     assert.equal(res.body.database, "disconnected"); // no DB in tests
   });
 });
+
+describe("user model", () => {
+  it("a verified user with no verificationToken is valid (role changes save)", async () => {
+    const UserData = (await import("../src/models/user.model")).default;
+    const u = new UserData({ name: "A", email: "a@x.com", phone: "+233200000000", role: "ADMIN", user_id: "u", isVerified: true, verificationToken: null });
+    await u.validate();
+  });
+});
