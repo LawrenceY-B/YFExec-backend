@@ -153,7 +153,7 @@ export const campConfirmationSms = (firstName: string, year: number, isMinor: bo
 const FORM_ID = "camp-registration";
 
 /** Loads a year's form and its registrations, or sends the error response and returns null. */
-const loadCampYear = async (req: Request<{ year: string }>, res: Response) => {
+export const loadCampYear = async (req: Request<{ year: string }>, res: Response) => {
   const year = Number(req.params.year);
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
     res.status(400).json({ success: false, responseCode: ResponseCode.VALIDATION_ERROR, message: "Invalid year" });
