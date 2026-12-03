@@ -84,28 +84,23 @@ export const generateExcelWithStats = (data: IYouthMember[]): Buffer => {
     }
   });
 
-  // Residence
   const residenceCounts: Record<string, number> = {};
   data.forEach((m) => {
     const r = m.Residence && m.Residence !== "None" ? m.Residence : "Unknown";
     residenceCounts[r] = (residenceCounts[r] || 0) + 1;
   });
 
-  // Care Cells
   const careCellCounts: Record<string, number> = {};
   data.forEach((m) => {
     const c = m.BibleStudyCareCell && m.BibleStudyCareCell !== "None" ? m.BibleStudyCareCell : "None";
     careCellCounts[c] = (careCellCounts[c] || 0) + 1;
   });
 
-  // Workbook
   const workbook = XLSX.utils.book_new();
 
-  // Sheet 1: Members
   const dataSheet = XLSX.utils.json_to_sheet(data);
   XLSX.utils.book_append_sheet(workbook, dataSheet, "Members");
 
-  // Sheet 2: Statistics
   const statsData: any[] = [
     { Metric: "Total Members", Value: totalMembers },
     { Metric: "Total Males", Value: totalMales },
@@ -124,6 +119,5 @@ export const generateExcelWithStats = (data: IYouthMember[]): Buffer => {
   const statsSheet = XLSX.utils.json_to_sheet(statsData);
   XLSX.utils.book_append_sheet(workbook, statsSheet, "Statistics");
 
-  // Return as buffer
   return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
 };

@@ -65,7 +65,6 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
     if (unavailable) return res.status(404).json({ success: false, responseCode: ResponseCode.NOT_FOUND, ...unavailable });
     if (!form) return; // unreachable: unavailableBody(null) is never null; narrows the type
 
-    // Check the answers against the form as it was built in the form builder.
     const checked = validateSubmission(form.schema, req.body.details);
     if (!checked.value) {
       return res.status(400).json({

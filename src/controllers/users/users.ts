@@ -189,21 +189,6 @@ export const uploadExcel = async (req: Request, res: Response, next: NextFunctio
       return res.status(400).json({ success: false, message: "No file uploaded" });
     }
     const csvData = await convertXLSXtoCSV(file);
-    // // Create the directory if it doesn't exist
-    // const csvDir = path.join(__dirname, '../../csv');
-    // if (!fs.existsSync(csvDir)) {
-    //   fs.mkdirSync(csvDir, { recursive: true });
-    // }
-
-    // // Store csv data locally
-    // const csvFilePath = path.join(csvDir, 'members.csv');
-    // fs.appendFile(csvFilePath, csvData, (err) => {
-    //   if (err) {
-    //     console.error("Error writing file:", err);
-    //   } else {
-    //     console.log("File written successfully");
-    //   }
-    // });
 
     const jsonArray = await csv().fromString(csvData);
     let MemberData: IYouthMember[] = [];
@@ -252,16 +237,6 @@ export const uploadExcel = async (req: Request, res: Response, next: NextFunctio
     }
     importData(res, MemberData);
 
-    // fs.appendFile(
-    //   "src/json/Members.json", JSON.stringify(MemberData, null, 2),
-    //   (err) => {
-    //     if (err) {
-    //       res.status(400).send("Error writing file")
-    //     } else {
-    //       res.status(200).send(JSON.stringify(MemberData));
-    //     }
-    //   }
-    // )
   } catch (err) {
     next(err);
   }

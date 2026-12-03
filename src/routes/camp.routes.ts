@@ -6,7 +6,6 @@ import { requireRole, verifyToken } from "../middlewares/auth.handler";
 
 const CampRoutes = Router();
 
-// Public: the registration form itself.
 CampRoutes.get("/get-questions/:year/:type", getFormSchema);
 CampRoutes.post("/submit", submitCampForm);
 

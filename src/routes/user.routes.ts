@@ -27,7 +27,6 @@ UserRoutes.put("/update/:id", editMembers);
 UserRoutes.get("/remove-duplicates", removeDuplicates);
 UserRoutes.post("/upload", upload.single("file"), uploadExcel);
 UserRoutes.get("/get-all", findAllMembers);
-// UserRoutes.get("/get/:firstname", checkCache ,getMemberByFirstName)
 UserRoutes.get("/get/:firstname", getMemberByFirstName);
 UserRoutes.get("/search", searchMembers);
 UserRoutes.get("/download-excel", downloadExcel);

@@ -27,7 +27,6 @@ const gmailTransport = () =>
  * @param transporter Only for tests (e.g. nodemailer's jsonTransport, which renders without sending).
  */
 export const sendEmail = async (options: EmailOptions, transporter: Transporter = gmailTransport()) => {
-    // Use custom template path or default to ./src/views/
     const viewPath = options.templatePath || "./src/views/";
 
     // nodemailer-express-handlebars 7 can't load express-handlebars 9 itself (no default export),
@@ -46,7 +45,6 @@ export const sendEmail = async (options: EmailOptions, transporter: Transporter 
     });
 
     const mailOptions = {
-        // A display name, not a bare address: "LIC Youth Fellowship <…@gmail.com>".
         from: { name: process.env.EMAIL_FROM_NAME || "LIC Youth Fellowship", address: `${process.env.EMAIL}` },
         to: options.to,
         subject: options.subject,
@@ -67,7 +65,6 @@ export const sendEmail = async (options: EmailOptions, transporter: Transporter 
     });
 };
 
-// Specific email functions using the generic service
 export const sendBirthdayMail = async (email: string, name: string, templatePath?: string) => {
     return await sendEmail({
         to: email,

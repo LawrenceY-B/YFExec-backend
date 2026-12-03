@@ -4,7 +4,6 @@ import { Schema } from "mongoose";
 import { Role } from "../interfaces/IUser";
 import UserData from "../models/user.model";
 
-//this module extends Request to create a new object, in this case, the user object
 declare module "express-serve-static-core" {
   interface Request {
     user: {
@@ -34,7 +33,6 @@ export const verifyToken = (req: Request, res: Response, next: NextFunction) => 
 
   const token = authorization.slice("Bearer ".length).trim();
   try {
-    // jwt.verify throws on a bad signature or an expired token.
     const payload = jwt.verify(token, getJwtSecret(), { algorithms: ["HS512"] });
     if (!payload || typeof payload === "string") {
       return res.status(401).json({ success: false, message: "Invalid access token" });

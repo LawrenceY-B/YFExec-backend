@@ -21,7 +21,6 @@ const START = "2025-01-02";
 const END = "2025-01-05";
 const CAMP_START = new Date(`${START}T00:00:00Z`);
 
-// Spreadsheet column -> form field id.
 const COLUMNS = {
   timestamp: 0, firstName: 1, surname: 2, otherNames: 3, gender: 4, age: 5, phoneNumber: 6, whatsappNumber: 7, dob: 8,
   email: 9, firstTime: 10, availability: 11, conditions: 12, conditionDetails: 13, allergies: 14, allergyDetails: 15,

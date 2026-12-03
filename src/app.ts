@@ -6,7 +6,6 @@ import { createServer } from "http";
 import { DB_Connection } from "./database/db";
 import ErrorHandler from "./middlewares/ErrorHandler";
 
-// import { initiateClient } from "./middlewares/redis";
 import AuthRoutes from "./routes/auth.routes";
 import CampRoutes from "./routes/camp.routes";
 import FormRoutes from "./routes/forms.routes";
@@ -65,7 +64,6 @@ if (require.main === module) {
   const server = createServer(app);
   server.listen(port, async () => {
     await DB_Connection();
-    // await initiateClient()
     scheduleBirthdayReminders();
     setupFormBuilder().catch((err) => console.error("Form builder setup failed:", err));
     console.log(`server is running on port ${port}`);

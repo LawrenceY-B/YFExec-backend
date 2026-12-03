@@ -9,7 +9,6 @@ export const htmlToText = (html: string): string => {
     .replace(/<!--[\s\S]*?-->/g, "")
     // The hidden inbox-preview block: its text is already in the body.
     .replace(/<div[^>]*display:\s*none[\s\S]*?<\/div>/gi, "")
-    // Links become "label: url", or just the url when the label is the url.
     .replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a\s*>/gi, (_m, href: string, label: string) => {
       const text = decode(label.replace(/<[^>]+>/g, "")).replace(/[→↗]/gu, "").replace(/\s+/g, " ").trim();
       const url = decode(href);

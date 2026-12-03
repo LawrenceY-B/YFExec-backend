@@ -19,7 +19,6 @@ const CampFormSchema = new Schema<IFormSchema>(
   },
   { timestamps: true }
 );
-// One form per type per year.
 CampFormSchema.index({ formId: 1, year: 1 }, { unique: true });
 
 const campFormData = model<IFormSchema>("youthCampForms", CampFormSchema);

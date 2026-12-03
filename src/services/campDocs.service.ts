@@ -268,7 +268,6 @@ export const allocateRooms = (ctx: CampContext, rooms: RoomInput[], rules: RoomR
   const unknownAge = ctx.attendees.filter((a) => genderOf(a.details) !== "Not stated" && campAge(a.details, ctx.eventStartsOn) === null).length;
   if (unknownAge) warnings.push(`${unknownAge} campers have no valid date of birth, so they're never counted as over ${rules.olderThanAge}.`);
 
-  // Keep the rooms in the order the exec entered them.
   const position = new Map(rooms.map((r, i) => [r.name, i]));
   outRooms.sort((a, b) => position.get(a.name)! - position.get(b.name)!);
 
@@ -316,7 +315,6 @@ export const attendanceWorkbook = (doc: ReturnType<typeof attendanceSheets>) => 
   const wb = XLSX.utils.book_new();
   const sheet = (label: string, people: typeof doc.male) => {
     const header = ["#", "Name", "Age", "Phone", ...doc.days.map((d) => d.label)];
-    // Blank boxes: staff print this and tick by hand.
     const rows = people.map((p) => [p.n, p.name, p.age, p.phone, ...doc.days.map(() => "")]);
     addSheet(wb, label, [
       [`${doc.title}: ${label.toLowerCase()} (${people.length})`],

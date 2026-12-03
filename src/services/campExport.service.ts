@@ -64,7 +64,6 @@ const toRows = (attendees: AttendeeRecord[], form: CampFormSchema): Row[] => {
 const sheetFrom = (rows: Row[], emptyMessage: string) => {
   const sheet = rows.length ? XLSX.utils.json_to_sheet(rows) : XLSX.utils.aoa_to_sheet([[emptyMessage]]);
   if (rows.length) {
-    // Rough column widths so the sheet is readable when opened.
     const headers = Object.keys(rows[0]);
     sheet["!cols"] = headers.map((h) => ({
       wch: Math.min(40, Math.max(h.length, ...rows.map((r) => String(r[h] ?? "").length)) + 2),
