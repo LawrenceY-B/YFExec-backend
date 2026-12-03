@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import nodemailer from "nodemailer";
 import { sendEmail } from "../src/utils/email.util";
 
-// jsonTransport runs the full compile step (templates included) but sends nothing.
 const render = async (template: string, context: Record<string, unknown>) => {
   const info: any = await sendEmail(
     { to: "someone@example.com", subject: "Test", template, context },

@@ -28,7 +28,7 @@ const CampAttendeesSchema = new Schema<ICampFormPayload>({
   year: { type: Number, required: true },
   details: { type: Object, required: true },
   submittedAt: { type: Date, default: Date.now },
-}, { minimize: false }); // keep `details: {}` rather than dropping the field
+}, { minimize: false });
 CampAttendeesSchema.index({ formId: 1, year: 1 });
 
 const CampAttendeesData = model<ICampFormPayload>("youthCampAttendees", CampAttendeesSchema);

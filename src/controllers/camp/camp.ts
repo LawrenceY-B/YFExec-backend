@@ -172,7 +172,6 @@ export const loadCampYear = async (req: Request<{ year: string }>, res: Response
     return null;
   }
   const found = await CampAttendeesData.find({ year, formId: FORM_ID }).select("details submittedAt -_id").lean();
-  // A record without answers (from before submissions were validated) must not break the whole year.
   const attendees: AttendeeRecord[] = found.map((a: any) => ({ details: a.details ?? {}, submittedAt: a.submittedAt }));
   return { year, form, attendees };
 };

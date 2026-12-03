@@ -84,7 +84,6 @@ describe("normaliseFormStructure", () => {
     const paths = r.problems.map((p) => p.path);
     assert.ok(paths.includes("formTitle"));
     assert.ok(paths.includes("sections.0.fields.2.type"));
-    // Structural (second-pass) problems are reported once the shape is valid:
     const r2 = normaliseFormStructure({
       formTitle: "T",
       sections: [
@@ -294,7 +293,6 @@ describe("exclusiveOptions", () => {
     const form = normalised(withExclusive(["All the days"]));
     assert.ok(validateSubmission(form, { ...base, availability: ["All the days"] }).value);
     assert.ok(validateSubmission(form, { ...base, availability: days.slice(0, 2) }).value);
-    // Without exclusiveOptions nothing changes.
     const plain = withExclusive(undefined);
     delete availabilityOf(plain).exclusiveOptions;
     assert.ok(validateSubmission(normalised(plain), { ...base, availability: ["All the days", days[0]] }).value);

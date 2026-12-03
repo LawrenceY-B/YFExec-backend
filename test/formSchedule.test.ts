@@ -159,7 +159,7 @@ describe("PUT /:formId/:year/schedule", () => {
       .send({ opensAt: null, closesAt, version: 7 });
 
     assert.equal(res.status, 200);
-    assert.equal(update.filter.version, 7); // conditional on the version read
+    assert.equal(update.filter.version, 7);
     assert.deepEqual(update.u.$inc, { version: 1 });
     assert.equal(update.u.$set.updatedBy, "Ama");
     assert.equal(res.body.data.version, 8);
@@ -306,7 +306,6 @@ describe("camp dates", () => {
     assert.deepEqual(paths({ eventEndsOn: "1 Jan 2027" }), ["eventEndsOn"]);
     assert.deepEqual(paths({ eventStartsOn: "2027-01-04", eventEndsOn: "2027-01-01" }), ["eventEndsOn"]);
     assert.deepEqual(paths({ eventStartsOn: "2027-01-01", eventEndsOn: "2027-01-01" }), []); // one-day camp
-    // Checked against the stored start when only the end is sent:
     assert.deepEqual(paths({ eventEndsOn: "2026-12-31" }, { ...current, eventStartsOn: "2027-01-01" }), ["eventEndsOn"]);
   });
 

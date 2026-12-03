@@ -89,9 +89,7 @@ describe("attendance", () => {
     });
     const labels = (f: any) => campDays(ctx([], { eventStartsOn: null, form: f })).days.map((d) => d.label);
     assert.deepEqual(labels(daysForm(["Every day", "Fri", "Sat"], ["Every day"])), ["Fri", "Sat"]);
-    // Exclusive options win over the "all" text match: "All-night prayer" is a real day here.
     assert.deepEqual(labels(daysForm(["Whole camp", "All-night prayer", "Sat"], ["Whole camp"])), ["All-night prayer", "Sat"]);
-    // Without exclusiveOptions, the old text match still applies.
     assert.deepEqual(labels(daysForm(["All the days", "Fri"])), ["Fri"]);
   });
 
@@ -99,7 +97,7 @@ describe("attendance", () => {
     const doc = attendanceSheets(ctx([person("Female", 20), person("Male", 18, { availability: ["Day 2"] }), person("Male", 25)]));
     assert.equal(doc.male.length, 2);
     assert.equal(doc.female.length, 1);
-    assert.deepEqual(Object.keys(doc.male[0]), ["n", "name", "age", "phone"]); // no pre-filled days: ticked by hand
+    assert.deepEqual(Object.keys(doc.male[0]), ["n", "name", "age", "phone"]);
     assert.equal(doc.notStated, undefined);
   });
 });
@@ -228,7 +226,7 @@ describe("docs endpoints", () => {
     const header = (XLSX.utils.sheet_to_json(ab.Sheets.Male, { header: 1 }) as any[][])[2];
     assert.deepEqual(header, ["#", "Name", "Age", "Phone", "Thu 7 Jan", "Fri 8 Jan", "Sat 9 Jan", "Sun 10 Jan"]);
     const firstRow = (XLSX.utils.sheet_to_json(ab.Sheets.Male, { header: 1, defval: "" }) as any[][])[3];
-    assert.deepEqual(firstRow.slice(4), ["", "", "", ""]); // every day blank
+    assert.deepEqual(firstRow.slice(4), ["", "", "", ""]);
   });
 
   it("room plan: 400 with paths for a bad body (before touching the DB)", async () => {
@@ -256,7 +254,7 @@ describe("docs endpoints", () => {
 });
 
 describe("a stored registration with no answers", () => {
-  const broken = { submittedAt: new Date("2025-10-10T11:57:39Z") }; // no details at all
+  const broken = { submittedAt: new Date("2025-10-10T11:57:39Z") };
   const good = person("Female", 22, { conditions: "Yes", conditionDetails: "Asthma" });
 
   it("doesn't break the attendee list, export or any document", async () => {

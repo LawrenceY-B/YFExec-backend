@@ -1,5 +1,3 @@
-// These tests cover request handling that happens before any database call
-// (routing, auth, input validation), so they run without MongoDB.
 process.env.NODE_ENV = "test";
 process.env.JWTSECRETKEY = "test-secret";
 
@@ -141,7 +139,6 @@ describe("camp routes", () => {
 });
 
 describe("roles", () => {
-  // Stub the DB lookup requireRole does, so the real middleware runs without MongoDB.
   const UserData = require("../src/models/user.model").default;
   const realFindOne = UserData.findOne;
   const asRole = (role: string) => {
@@ -320,7 +317,7 @@ describe("health check", () => {
     const res = await request(app).get("/health");
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
-    assert.equal(res.body.database, "disconnected"); // no DB in tests
+    assert.equal(res.body.database, "disconnected");
   });
 });
 

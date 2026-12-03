@@ -1,4 +1,3 @@
-// Exec sign-up flow (yf-exec docs/backend-requests/exec-signup.md). DB calls and emails are stubbed.
 process.env.NODE_ENV = "test";
 process.env.JWTSECRETKEY = "test-secret";
 
