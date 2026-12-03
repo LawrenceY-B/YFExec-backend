@@ -109,6 +109,7 @@ return {
               `Buses will be available at LIC to convey campers to the Camp site only on ${longDate(start)} and return to LIC on ${longDate(end)}.`,
             type: "multiselect",
             options: ["All the days", ...campDays.map(shortDate)],
+            exclusiveOptions: ["All the days"],
             required: true,
           },
           {

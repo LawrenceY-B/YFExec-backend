@@ -295,6 +295,19 @@ describe("exclusiveOptions", () => {
     assert.ok(validateSubmission(form, { ...base, availability: ["All the days"] }).value);
     assert.ok(validateSubmission(form, { ...base, availability: days.slice(0, 2) }).value);
     // Without exclusiveOptions nothing changes.
-    assert.ok(validateSubmission(camp2026, { ...base, availability: ["All the days", days[0]] }).value);
+    const plain = withExclusive(undefined);
+    delete availabilityOf(plain).exclusiveOptions;
+    assert.ok(validateSubmission(normalised(plain), { ...base, availability: ["All the days", days[0]] }).value);
+  });
+});
+
+describe("built-in camp form and template", () => {
+  it("make \"All the days\" exclusive", () => {
+    const days = (form: CampFormSchema) => form.sections.flatMap((s) => s.fields).find((f) => f.id === "availability")!;
+    assert.deepEqual(days(camp2026).exclusiveOptions, ["All the days"]);
+    const template = days(standardCampTemplate());
+    assert.deepEqual(template.exclusiveOptions, ["All the days"]);
+    assert.ok(template.options!.includes("All the days"));
+    assert.deepEqual(days(normalised(renderTemplate(standardCampTemplate(), 2028))).exclusiveOptions, ["All the days"]);
   });
 });
