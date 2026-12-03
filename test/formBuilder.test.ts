@@ -307,7 +307,14 @@ describe("built-in camp form and template", () => {
     assert.deepEqual(days(camp2026).exclusiveOptions, ["All the days"]);
     const template = days(standardCampTemplate());
     assert.deepEqual(template.exclusiveOptions, ["All the days"]);
-    assert.ok(template.options!.includes("All the days"));
+    assert.deepEqual(template.options, ["All the days", "Day 1", "Day 2", "Day 3", "Day 4"]);
     assert.deepEqual(days(normalised(renderTemplate(standardCampTemplate(), 2028))).exclusiveOptions, ["All the days"]);
+  });
+});
+
+describe("camp days on the base form", () => {
+  it("offers every day of camp, the last day included", () => {
+    const days = camp2026.sections.flatMap((s) => s.fields).find((f) => f.id === "availability")!.options;
+    assert.deepEqual(days, ["All the days", "1st January, 2026", "2nd January, 2026", "3rd January, 2026", "4th January, 2026"]);
   });
 });
