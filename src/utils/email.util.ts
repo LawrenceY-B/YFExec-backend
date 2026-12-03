@@ -1,6 +1,6 @@
-import nodemailer from "nodemailer";
+import { create as createHandlebars } from "express-handlebars";
+import nodemailer, { Transporter } from "nodemailer";
 import hbs from "nodemailer-express-handlebars";
-import { NodemailerExpressHandlebarsOptions } from "nodemailer-express-handlebars";
 
 interface EmailOptions {
     to: string;
@@ -10,36 +10,33 @@ interface EmailOptions {
     templatePath?: string; // Optional custom template path
 }
 
-export const sendEmail = async (options: EmailOptions) => {
-    const user = process.env.EMAIL as string;
-    const pass = process.env.PASSWORD as string;
-
-    const transporter = nodemailer.createTransport({
+const gmailTransport = () =>
+    nodemailer.createTransport({
         service: "gmail",
         auth: {
-            user: `${user}`,
-            pass: `${pass}`,
+            user: `${process.env.EMAIL}`,
+            pass: `${process.env.PASSWORD}`,
         },
         tls: {
             rejectUnauthorized: false,
         },
     });
 
+/**
+ * @param transporter Only for tests (e.g. nodemailer's jsonTransport, which renders without sending).
+ */
+export const sendEmail = async (options: EmailOptions, transporter: Transporter = gmailTransport()) => {
     // Use custom template path or default to ./src/views/
     const viewPath = options.templatePath || "./src/views/";
 
-    const handlebarOptions: NodemailerExpressHandlebarsOptions = {
-        viewEngine: {
-            extname: ".hbs",
-            partialsDir: viewPath,
-            layoutsDir: viewPath,
-            defaultLayout: `${options.template}.hbs`,
-        },
-        viewPath: viewPath,
-        extName: ".hbs",
-    };
-
-    transporter.use("compile", hbs(handlebarOptions));
+    // nodemailer-express-handlebars 7 can't load express-handlebars 9 itself (no default export),
+    // so build the engine here and hand it over. Templates are complete pages: no layout.
+    const viewEngine = createHandlebars({
+        extname: ".hbs",
+        partialsDir: viewPath,
+        defaultLayout: false,
+    });
+    transporter.use("compile", hbs({ viewEngine, viewPath, extName: ".hbs" }));
 
     const mailOptions = {
         from: process.env.EMAIL,
