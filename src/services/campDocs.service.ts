@@ -102,21 +102,6 @@ export const campDays = (ctx: Pick<CampContext, "form" | "eventStartsOn" | "even
   return { days: [{ key: "present", label: "Present" }], source: "none" };
 };
 
-/**
- * Which camp days someone said they'd come, one entry per day. An answer matches a day when it is that
- * day's form option, or "Day N" for the Nth day. Anything mentioning "all", no answer, or an answer
- * that matches no day means every day (better a box to tick than a missing one).
- */
-export const expectedDays = (availability: unknown, days: CampDay[]): boolean[] => {
-  const all = days.map(() => true);
-  const picked = (Array.isArray(availability) ? availability.map(str) : availability ? [str(availability)] : []).filter(Boolean);
-  if (!picked.length || picked.some((p) => ALL_DAYS.test(p))) return all;
-  const matches = (p: string, day: CampDay, i: number) =>
-    (day.option && day.option.toLowerCase() === p.toLowerCase()) || new RegExp(`^day\\s*${i + 1}$`, "i").test(p);
-  if (picked.some((p) => !days.some((d, i) => matches(p, d, i)))) return all;
-  return days.map((d, i) => picked.some((p) => matches(p, d, i)));
-};
-
 export const attendanceSheets = (ctx: CampContext) => {
   const { days, source } = campDays(ctx);
   const list = (g: Gender | "Not stated") =>
@@ -128,8 +113,6 @@ export const attendanceSheets = (ctx: CampContext) => {
         name: fullName(a.details),
         age: campAge(a.details, ctx.eventStartsOn),
         phone: str(a.details.phoneNumber),
-        // One entry per day: true = expected (leave a box to tick), false = said they won't come that day.
-        expected: expectedDays(a.details.availability, days),
       }));
   const notStated = list("Not stated");
   return {
@@ -331,10 +314,11 @@ export const attendanceWorkbook = (doc: ReturnType<typeof attendanceSheets>) => 
   const wb = XLSX.utils.book_new();
   const sheet = (label: string, people: typeof doc.male) => {
     const header = ["#", "Name", "Age", "Phone", ...doc.days.map((d) => d.label)];
-    const rows = people.map((p) => [p.n, p.name, p.age, p.phone, ...p.expected.map((e) => (e ? "" : "—"))]);
+    // Blank boxes: staff print this and tick by hand.
+    const rows = people.map((p) => [p.n, p.name, p.age, p.phone, ...doc.days.map(() => "")]);
     addSheet(wb, label, [
       [`${doc.title}: ${label.toLowerCase()} (${people.length})`],
-      ["Tick each day someone is present. — means they said they wouldn't come that day."],
+      ["Tick each day someone is present."],
       header,
       ...(rows.length ? rows : [[`No ${label.toLowerCase()} campers registered`]]),
     ], [{ wch: 4 }, { wch: 30 }, { wch: 5 }, { wch: 15 }, ...doc.days.map((d) => ({ wch: Math.max(9, d.label.length + 2) }))]);

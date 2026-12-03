@@ -8,7 +8,7 @@ Ages are worked out on the camp's first day (`eventStartsOn`), from the date of 
 |---|---|---|
 | GET | `/` | Overview: `registrations {total, male, female, notStated}`, `health {people, conditions, allergies}`, `days [{key, label}]`, `daysSource`, `eventStartsOn`, `eventEndsOn`, `roomRules`, `roomLimits` |
 | GET | `/health` | Health coordinators' list: `people [{n, name, gender, age, phone, condition, allergy, emergencyContact {name, relation, phone}}]`, `totals` |
-| GET | `/attendance` | Tick sheets: `days`, `male [...]`, `female [...]`, plus `notStated` when anyone has no gender. Each person has `{n, name, age, phone, expected: boolean[]}`, one entry per day; `false` means they said they wouldn't come that day (the Excel version shows "—"). |
+| GET | `/attendance` | Tick sheets: `days`, `male [...]`, `female [...]`, plus `notStated` when anyone has no gender. Each person has `{n, name, age, phone}`. The day columns are blank, for staff to print and tick by hand. |
 | POST | `/rooms` | Draft room allocation. Nothing is saved. |
 
 ## Days

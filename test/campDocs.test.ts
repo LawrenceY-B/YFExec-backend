@@ -16,7 +16,6 @@ import {
   attendanceSheets,
   campAge,
   campDays,
-  expectedDays,
   healthList,
   validateRoomPlan,
 } from "../src/services/campDocs.service";
@@ -80,21 +79,11 @@ describe("attendance", () => {
     assert.deepEqual(campDays(ctx([], { eventStartsOn: null, form: noDays })).days, [{ key: "present", label: "Present" }]);
   });
 
-  it("marks the days someone said they'd come", () => {
-    const dated = campDays(ctx([])).days; // 4 dated days
-    assert.deepEqual(expectedDays(["Day 1", "Day 3"], dated), [true, false, true, false]);
-    assert.deepEqual(expectedDays(["All the days"], dated), [true, true, true, true]);
-    assert.deepEqual(expectedDays(undefined, dated), [true, true, true, true]);
-    assert.deepEqual(expectedDays(["Weekend only"], dated), [true, true, true, true]); // unreadable: every day
-    const named = [{ key: "a", label: "Friday", option: "Friday" }, { key: "b", label: "Saturday", option: "Saturday" }];
-    assert.deepEqual(expectedDays(["saturday"], named), [false, true]);
-  });
-
   it("splits male and female, sorted by surname", () => {
     const doc = attendanceSheets(ctx([person("Female", 20), person("Male", 18, { availability: ["Day 2"] }), person("Male", 25)]));
     assert.equal(doc.male.length, 2);
     assert.equal(doc.female.length, 1);
-    assert.deepEqual(doc.male.find((p) => p.age === 18)!.expected, [false, true, false, false]);
+    assert.deepEqual(Object.keys(doc.male[0]), ["n", "name", "age", "phone"]); // no pre-filled days: ticked by hand
     assert.equal(doc.notStated, undefined);
   });
 });
@@ -222,6 +211,8 @@ describe("docs endpoints", () => {
     assert.deepEqual(ab.SheetNames, ["Male", "Female"]);
     const header = (XLSX.utils.sheet_to_json(ab.Sheets.Male, { header: 1 }) as any[][])[2];
     assert.deepEqual(header, ["#", "Name", "Age", "Phone", "Thu 7 Jan", "Fri 8 Jan", "Sat 9 Jan", "Sun 10 Jan"]);
+    const firstRow = (XLSX.utils.sheet_to_json(ab.Sheets.Male, { header: 1, defval: "" }) as any[][])[3];
+    assert.deepEqual(firstRow.slice(4), ["", "", "", ""]); // every day blank
   });
 
   it("room plan: 400 with paths for a bad body (before touching the DB)", async () => {
