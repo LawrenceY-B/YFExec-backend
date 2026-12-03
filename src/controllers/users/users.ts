@@ -11,11 +11,10 @@
 import csv from "csvtojson";
 import { NextFunction, Request, Response } from "express";
 import moment from "moment";
-import cron from "node-cron";
 import { IYouthMember } from "../../interfaces/youthMember";
 import { writeData } from "../../middlewares/redis";
 import MemberData from "../../models/member.model";
-import { sendBirthdayMail } from "../../services/auth.service";
+import { getUpcomingBirthdays } from "../../services/birthday.service";
 import { convertXLSXtoCSV, generateExcelWithStats, importData, validateYouthMember } from "../../services/user.service";
 
 export const addMember = async (req: Request, res: Response, next: NextFunction) => {
@@ -128,7 +127,7 @@ export const editMembers = async (req: Request, res: Response, next: NextFunctio
       EmergencyContactRelationship,
     };
 
-    const updatedMember = await MemberData.findOneAndUpdate({ _id: id }, update, { new: true });
+    const updatedMember = await MemberData.findOneAndUpdate({ _id: id }, update, { returnDocument: "after" });
     if (!updatedMember) {
       return res.status(400).json({ success: false, message: "Couldn't update member" });
     }
@@ -146,6 +145,8 @@ export const removeDuplicates = async (req: Request, res: Response, next: NextFu
   try {
     const duplicate = await MemberData.aggregate(
       [
+        // Oldest first, so the record we keep (dups[0]) is the original entry.
+        { $sort: { _id: 1 } },
         {
           $group: {
             _id: {
@@ -168,10 +169,12 @@ export const removeDuplicates = async (req: Request, res: Response, next: NextFu
       { allowDiskUse: true }
     ).exec();
     if (duplicate.length > 0) {
-      duplicate.forEach(async (doc) => {
-        await MemberData.deleteMany({ _id: { $in: doc.dups } });
-      });
-      return res.status(200).json({ success: true, message: "Duplicate removed" });
+      // Keep the first record of each group and delete only the extra copies.
+      const idsToDelete = duplicate.flatMap((doc) => doc.dups.slice(1));
+      const result = await MemberData.deleteMany({ _id: { $in: idsToDelete } });
+      return res
+        .status(200)
+        .json({ success: true, message: "Duplicate removed", data: { removed: result.deletedCount } });
     }
     return res.status(200).json({ success: true, message: "No duplicate found", data: duplicate });
   } catch (error) {
@@ -264,7 +267,7 @@ export const uploadExcel = async (req: Request, res: Response, next: NextFunctio
   }
 };
 
-export const getMemberByFirstName = async (req: Request, res: Response, next: NextFunction) => {
+export const getMemberByFirstName = async (req: Request<{ firstname: string }>, res: Response, next: NextFunction) => {
   try {
     const { firstname } = req.params;
     if (!firstname) {
@@ -274,9 +277,8 @@ export const getMemberByFirstName = async (req: Request, res: Response, next: Ne
     if (!member || member.length === 0) {
       return res.status(400).json({ success: false, message: "No member found" });
     }
-    writeData(firstname, JSON.stringify(member), {
-      EX: 300,
-    });
+    // Best-effort cache; writeData never rejects.
+    void writeData(firstname, JSON.stringify(member), { EX: 300 });
     return res.status(200).json({ success: true, data: member });
   } catch (error) {
     next(error);
@@ -295,49 +297,36 @@ export const findAllMembers = async (req: Request, res: Response, next: NextFunc
 };
 export const searchMembers = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { data } = req.body;
+    // GET /search?data=<text>. The body is still accepted for older clients.
+    const raw = req.query.data ?? req.body?.data;
+    const data = typeof raw === "string" ? raw.trim() : "";
     if (!data) {
       return res.status(400).json({ success: false, message: "No search parameter" });
     }
-    const text = new RegExp(data as string, "i");
+    if (data.length > 100) {
+      return res.status(400).json({ success: false, message: "Search text is too long" });
+    }
+    // Escape regex metacharacters so user input is matched literally (no ReDoS / pattern injection).
+    const text = new RegExp(data.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 
     const memberDetail = await MemberData.find({
       $or: [{ Firstname: text }, { Lastname: text }, { Othername: text }],
     });
-    if (!memberDetail) {
-      return res.status(400).json({ success: false, message: "No member found" });
-    }
     return res.status(200).json({ success: true, data: memberDetail });
   } catch (error) {
     next(error);
   }
 };
-export const sendBirthdayWishes = async () => {
+export const upcomingBirthdays = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    cron.schedule("35 11 * * *", async () => {
-      const today = new Date();
-      const day = today.getDate();
-      const month = today.getMonth() + 1;
-      const birthdayMatch = await MemberData.aggregate([
-        {
-          $match: {
-            $expr: {
-              $and: [{ $eq: [{ $dayOfMonth: "$DoB" }, day] }, { $eq: [{ $month: "$DoB" }, month] }],
-            },
-          },
-        },
-      ]);
-      if (birthdayMatch.length > 0) {
-        birthdayMatch.forEach((member) => {
-          const name = `${member.Firstname}  ${member.Lastname}`;
-          sendBirthdayMail("lawrencekybj@gmail.com", name);
-        });
-      } else {
-        console.log("No birthdays today");
-      }
-    });
+    const days = req.query.days === undefined ? 7 : Number(req.query.days);
+    if (!Number.isInteger(days) || days < 0 || days > 366) {
+      return res.status(400).json({ success: false, message: "days must be a whole number from 0 to 366" });
+    }
+    const birthdays = await getUpcomingBirthdays(days);
+    return res.status(200).json({ success: true, data: birthdays });
   } catch (error) {
-    console.log(error);
+    next(error);
   }
 };
 export const downloadExcel = async (req: Request, res: Response, next: NextFunction) => {
