@@ -1,6 +1,7 @@
 import { create as createHandlebars } from "express-handlebars";
 import nodemailer, { Transporter } from "nodemailer";
 import hbs from "nodemailer-express-handlebars";
+import { htmlToText } from "./htmlToText.util";
 
 interface EmailOptions {
     to: string;
@@ -38,9 +39,15 @@ export const sendEmail = async (options: EmailOptions, transporter: Transporter 
         defaultLayout: "main",
     });
     transporter.use("compile", hbs({ viewEngine, viewPath, extName: ".hbs" }));
+    // Runs after the template step: add a plain-text copy (HTML-only mail is a spam signal).
+    transporter.use("compile", (mail: any, done: (err?: Error | null) => void) => {
+        if (!mail.data.text && typeof mail.data.html === "string") mail.data.text = htmlToText(mail.data.html);
+        done();
+    });
 
     const mailOptions = {
-        from: process.env.EMAIL,
+        // A display name, not a bare address: "LIC Youth Fellowship <…@gmail.com>".
+        from: { name: process.env.EMAIL_FROM_NAME || "LIC Youth Fellowship", address: `${process.env.EMAIL}` },
         to: options.to,
         subject: options.subject,
         template: options.template,

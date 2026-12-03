@@ -13,6 +13,32 @@ const render = async (template: string, context: Record<string, unknown>) => {
 };
 
 describe("email templates render", () => {
+  it("every email has a plain-text copy and a sender name", async () => {
+    process.env.EMAIL = "sender@example.com";
+    const info: any = await sendEmail(
+      { to: "x@example.com", subject: "Code", template: "otp", context: { name: "Ama", otp: "482913", preheader: "Your code" } },
+      nodemailer.createTransport({ jsonTransport: true })
+    );
+    const msg = JSON.parse(info.message);
+    assert.match(msg.text, /482913/);
+    assert.match(msg.text, /Ama/);
+    assert.ok(!/<|&nbsp;|&#|\u200c/.test(msg.text), msg.text);
+    assert.deepEqual(msg.from, { address: "sender@example.com", name: "LIC Youth Fellowship" });
+    const v: any = await sendEmail(
+      { to: "x@example.com", subject: "Welcome", template: "email", context: { name: "Ama", verifyUrl: "https://site.test/admin/verify?token=t&userid=u" } },
+      nodemailer.createTransport({ jsonTransport: true })
+    );
+    const text = JSON.parse(v.message).text;
+    assert.match(text, /^Verify my account: https:\/\/site\.test\/admin\/verify\?token=t&userid=u$/m);
+    assert.match(text, /^https:\/\/site\.test\/admin\/verify\?token=t&userid=u$/m);
+  });
+
+  it("plain text keeps links readable", () => {
+    const { htmlToText } = require("../src/utils/htmlToText.util");
+    const t = htmlToText('<p>Hi&nbsp;there</p><a href="https://a.com/v?x=1&amp;y=2">Verify my account&nbsp;&nbsp;→</a><a href="https://b.com">https://b.com</a>');
+    assert.equal(t, "Hi there\nVerify my account: https://a.com/v?x=1&y=2https://b.com\n");
+  });
+
   it("exec approval request and approved", async () => {
     const req = await render("exec-approval-request", {
       person: { name: "Kofi Boateng", email: "kofi@example.com" },
