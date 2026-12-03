@@ -216,6 +216,14 @@ describe("validateSubmission", () => {
     assert.deepEqual(r.problems.map((p) => p.path).sort(), ["age", "availability", "email", "gender", "surname"]);
   });
 
+  it("accepts YYYY-MM-DD or a full timestamp for dates, and stores YYYY-MM-DD", () => {
+    assert.equal(validateSubmission(camp2026, { ...good, dob: "2005-01-15" }).value?.dob, "2005-01-15");
+    assert.equal(validateSubmission(camp2026, { ...good, dob: "2005-01-15T00:00:00.000Z" }).value?.dob, "2005-01-15");
+    for (const bad of ["15/01/2005", "2005-02-30", "yesterday"]) {
+      assert.deepEqual(validateSubmission(camp2026, { ...good, dob: bad }).problems.map((p) => p.path), ["dob"], bad);
+    }
+  });
+
   it("rejects objects where text is expected (no query injection into the duplicate check)", () => {
     const r = validateSubmission(camp2026, { ...good, firstName: { $ne: null } });
     assert.equal(r.value, null);

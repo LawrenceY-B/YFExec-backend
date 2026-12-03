@@ -224,7 +224,16 @@ export const validateSubmission = (
         else clean[f.id] = n;
         break;
       }
-      case "date":
+      case "date": {
+        // Stored as YYYY-MM-DD so the duplicate check compares like with like.
+        // A full ISO timestamp (e.g. "2005-01-15T00:00:00.000Z") is accepted and cut to its date.
+        const value = typeof raw === "string" ? raw.trim() : "";
+        const match = /^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(value);
+        if (!match || isNaN(new Date(`${match[1]}T00:00:00Z`).getTime()) || new Date(`${match[1]}T00:00:00Z`).toISOString().slice(0, 10) !== match[1])
+          fail("must be a date (YYYY-MM-DD)");
+        else clean[f.id] = match[1];
+        break;
+      }
       case "datetime": {
         if (typeof raw !== "string" || isNaN(new Date(raw).getTime())) fail("must be a valid date");
         else clean[f.id] = raw.trim();

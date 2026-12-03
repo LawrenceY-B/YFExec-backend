@@ -194,7 +194,10 @@ No auth.
   - `409` if someone with the same name and date of birth has already registered.
 
 Answer formats, keyed by field id:
-- `text`, `textarea`, `email`, `tel`, `date`, `datetime`: string. Use `YYYY-MM-DD` for dates.
+- `text`, `textarea`, `email`, `tel`, `datetime`: string.
+- `date`: string, `YYYY-MM-DD`. Build it from the picked calendar date, not with `toISOString()`, which
+  can move the day outside UTC. A full ISO timestamp is accepted and cut to its date part, but
+  `YYYY-MM-DD` is preferred.
 - `number`: number or numeric string.
 - `radio`, `select`: one string that exactly matches an option.
 - `checkbox`, `multiselect`: array of strings, each exactly matching an option.
