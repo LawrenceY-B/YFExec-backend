@@ -254,3 +254,57 @@ describe("docs endpoints", () => {
     assert.equal(rows[3][0], "Boys 1");
   });
 });
+
+describe("a stored registration with no answers", () => {
+  const broken = { submittedAt: new Date("2025-10-10T11:57:39Z") }; // no details at all
+  const good = person("Female", 22, { conditions: "Yes", conditionDetails: "Asthma" });
+
+  it("doesn't break the attendee list, export or any document", async () => {
+    const auth = staff();
+    const gets = [
+      "/api/camp/2027/attendees",
+      "/api/camp/2027/attendees/export",
+      "/api/camp/2027/docs",
+      "/api/camp/2027/docs/health",
+      "/api/camp/2027/docs/attendance",
+      "/api/camp/2027/docs/attendance?format=xlsx",
+    ];
+    for (const path of gets) {
+      stubYear([broken, good]);
+      const res = await request(app).get(path).set("Authorization", auth).buffer(true).parse(binary);
+      assert.equal(res.status, 200, path);
+    }
+    stubYear([broken, good]);
+    const rooms = await request(app)
+      .post("/api/camp/2027/docs/rooms")
+      .set("Authorization", auth)
+      .send({ rooms: [{ name: "G1", capacity: 4, gender: "Female" }] });
+    assert.equal(rooms.status, 200);
+    assert.equal(rooms.body.data.unplaced[0].reason, "Gender not given");
+
+    stubYear([broken, good]);
+    const overview = await request(app).get("/api/camp/2027/docs").set("Authorization", auth);
+    assert.deepEqual(overview.body.data.registrations, { total: 2, male: 0, female: 1, notStated: 1 });
+  });
+});
+
+describe("POST /submit with no answers", () => {
+  const stubForm = (schema: any) =>
+    ((campFormData as any).findOne = () => ({ lean: async () => ({ year: 2027, formId: "camp-registration", schema, status: "published", opensAt: null, closesAt: null }) }));
+
+  it("lists the required fields", async () => {
+    stubForm(form);
+    const res = await request(app).post("/api/camp/submit").send({ formId: "camp-registration", year: 2027, details: {} });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.errors.some((e: any) => e.path === "firstName"));
+  });
+
+  it("is rejected even when the form has no required questions", async () => {
+    stubForm({ formTitle: "T", sections: [{ id: "s", title: "S", fields: [{ id: "note", label: "Note", type: "text" }] }] });
+    const res = await request(app)
+      .post("/api/camp/submit")
+      .send({ formId: "camp-registration", year: 2027, details: { note: "   ", unknown: "x" } });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.message, "Please answer the questions before submitting");
+  });
+});

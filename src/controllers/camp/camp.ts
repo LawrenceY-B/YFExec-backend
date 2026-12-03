@@ -74,6 +74,14 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
         errors: checked.problems,
       });
     }
+    if (Object.keys(checked.value).length === 0) {
+      return res.status(400).json({
+        success: false,
+        responseCode: ResponseCode.VALIDATION_ERROR,
+        message: "Please answer the questions before submitting",
+        errors: [],
+      });
+    }
     const details = checked.value as unknown as ICampAttendeeDetails;
 
     const existingSubmission = await CampAttendeesData.findOne({
@@ -163,8 +171,10 @@ export const loadCampYear = async (req: Request<{ year: string }>, res: Response
     res.status(404).json({ success: false, responseCode: ResponseCode.NOT_FOUND, message: `No camp form for ${year}` });
     return null;
   }
-  const attendees = await CampAttendeesData.find({ year, formId: FORM_ID }).select("details submittedAt -_id").lean();
-  return { year, form, attendees: attendees as unknown as AttendeeRecord[] };
+  const found = await CampAttendeesData.find({ year, formId: FORM_ID }).select("details submittedAt -_id").lean();
+  // A record without answers (from before submissions were validated) must not break the whole year.
+  const attendees: AttendeeRecord[] = found.map((a: any) => ({ details: a.details ?? {}, submittedAt: a.submittedAt }));
+  return { year, form, attendees };
 };
 
 export const listCampAttendees = async (req: Request<{ year: string }>, res: Response, next: NextFunction) => {

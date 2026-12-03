@@ -19,15 +19,16 @@ const text = (v: unknown): string | number => {
   return String(v).trim();
 };
 
-export const genderOf = (details: Record<string, unknown>): Gender => {
-  const g = String(details.gender ?? "").trim().toLowerCase();
+export const genderOf = (details: Record<string, unknown> | undefined): Gender => {
+  const g = String(details?.gender ?? "").trim().toLowerCase();
   if (g === "male") return "Male";
   if (g === "female") return "Female";
   return "Not stated";
 };
 
 /** Uses the submitted age; falls back to working it out from the date of birth. */
-export const ageOf = (details: Record<string, unknown>, now = new Date()): number | null => {
+export const ageOf = (details: Record<string, unknown> | undefined, now = new Date()): number | null => {
+  if (!details) return null;
   const age = Number(details.age);
   if (details.age !== undefined && details.age !== "" && Number.isFinite(age)) return age;
   const dob = new Date(String(details.dob ?? ""));
