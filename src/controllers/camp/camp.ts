@@ -4,6 +4,8 @@ import { ICampAttendeeDetails, ICampFormPayload } from "../../interfaces/camp";
 import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import { validateCampFormSubmission, validateCampYearAndType } from "../../services/camp.service";
 import { sendSMS } from "../../services/auth.service";
+import { isMinorAtCamp } from "../../utils/age.util";
+import { toInternationalPhone } from "../../utils/phone.util";
 import { validateSubmission } from "../../services/formBuilder.service";
 import { formatCampDates, toIso, unavailableBody } from "../../services/formSchedule.service";
 import { AttendeeRecord, buildCampAttendeesWorkbook, summarise } from "../../services/campExport.service";
@@ -103,33 +105,23 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
         .status(500)
         .json({ success: false, responseCode: ResponseCode.BAD_REQUEST, message: "Failed to save form submission" });
 
-    const isBelow18 = (() => {
-      const age = details.age;
-      if (age !== undefined) {
-        return age < 18;
-      }
-      return false;
-    })
+    const isMinor = isMinorAtCamp(details, form.eventStartsOn);
     // Older forms (Camp 2026) were seeded before prospectusUrl existed.
     const prospectusUrl = form.schema?.prospectusUrl || "http://bit.ly/48Xgpzk";
-    const message = isBelow18()
-      ? `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. As you are below 18 years, we will need a consent form signed by your parent/guardian before you can attend the camp. We will contact you with further details.
-      Kindly use this link to download the prospectus, rules and regulations, and consent form: ${prospectusUrl}`
-      : `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. We will contact you with further details.
-      Kindly use this link to download the prospectus and rules and regulations: ${prospectusUrl}`;
-    const sms = await sendSMS(
-      details.phoneNumber,
-      message
-    );
+    const message = isMinor
+      ? `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. As you are below 18 years, we will need a consent form signed by your parent/guardian before you can attend the camp. We will contact you with further details.\nKindly use this link to download the prospectus, rules and regulations, and consent form: ${prospectusUrl}`
+      : `Dear ${details.firstName}, your registration for Youth Camp ${year} has been received. We will contact you with further details.\nKindly use this link to download the prospectus and rules and regulations: ${prospectusUrl}`;
+    const phone = toInternationalPhone(details.phoneNumber);
+    const sms = phone ? await sendSMS(phone, message) : { success: false as const, error: "Invalid phone number" };
     if (!sms.success) {
-      console.error("Failed to send SMS to", details.phoneNumber, "- falling back to confirmation email.");
+      console.error("Failed to send SMS to", phone ?? details.phoneNumber, "- falling back to confirmation email.");
       // The registration is already saved, so a failed email must not turn this into an error response.
       try {
         await sendCampRegistrationConfirmation(
           details.email,
           details.firstName,
           year,
-          isBelow18(),
+          isMinor,
           prospectusUrl,
           formatCampDates(form.eventStartsOn, form.eventEndsOn)
         );

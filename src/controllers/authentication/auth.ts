@@ -1,3 +1,4 @@
+import { toInternationalPhone } from "../../utils/phone.util";
 import bcrypt from "bcrypt";
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
@@ -19,7 +20,8 @@ import {
 const asString = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
-const normalisePhone = (phone: string) => (phone.startsWith("0") ? phone.replace("0", "+233") : phone);
+// Same format as stored at registration; falls back to the input so lookups behave as before for odd values.
+const normalisePhone = (phone: string) => toInternationalPhone(phone) ?? phone;
 
 const signUserToken = (user: { _id: unknown; user_id: string; name: string; email: string; phone: string; role: string }) =>
   jwt.sign(
