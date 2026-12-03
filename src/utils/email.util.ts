@@ -79,6 +79,7 @@ export const sendCampRegistrationConfirmation = async (
     firstName: string,
     year: number,
     isMinor: boolean = false,
+    prospectusUrl: string,
     templatePath?: string
 ) => {
     return await sendEmail({
@@ -88,7 +89,8 @@ export const sendCampRegistrationConfirmation = async (
         context: {
             firstName,
             year,
-            isMinor
+            isMinor,
+            prospectusUrl,
         },
         templatePath: templatePath || "./src/views/",
     });
