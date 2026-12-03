@@ -11,8 +11,8 @@ import {
   generateOTP,
   validateRoleChange,
   generateToken,
+  mailer,
   sendMail,
-  sendMailOTP,
   sendSMS,
 } from "../../services/auth.service";
 
@@ -99,7 +99,8 @@ export const verify = async (req: Request, res: Response, next: NextFunction) =>
 
     const user = await UserData.findOne({ user_id: userid });
     if (!user) return res.status(400).json({ success: false, message: "User Does Not Exist" });
-    if (user.isVerified) return res.status(400).json({ success: true, message: "User Already Verified" });
+    if (user.isVerified)
+      return res.status(200).json({ success: true, message: "User Already Verified", data: { alreadyVerified: true } });
     const update = {
       isVerified: true,
       verificationToken: null,
@@ -118,7 +119,17 @@ export const verify = async (req: Request, res: Response, next: NextFunction) =>
       email: verification.email,
       user_id: verification.user_id,
       isVerified: verification.isVerified,
+      alreadyVerified: false,
     };
+
+    // A new sign-up (still USER) now needs a super admin's approval: let them know. Best effort.
+    if (verification.role === "USER") {
+      UserData.find({ role: "SUPER_ADMIN", isVerified: true })
+        .select("email -_id")
+        .lean()
+        .then((admins) => mailer.approvalRequest(admins, { name: verification.name, email: verification.email }))
+        .catch((err) => console.error("Failed to notify super admins:", err));
+    }
 
     return res.status(200).json({ success: true, message: "user verified", data: data });
   } catch (error) {
@@ -187,6 +198,21 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
     next(error);
   }
 };
+/**
+ * Sign-in codes are only for verified accounts. For an unverified one, send a fresh verification link
+ * (so someone who lost the first email can recover) and answer 400 with reason "not_verified".
+ */
+const refuseUnverified = async (user: { user_id: string; email: string; name: string }, res: Response) => {
+  const token = await generateToken();
+  await UserData.updateOne({ user_id: user.user_id }, { $set: { verificationToken: token } });
+  mailer.verification(user.email, token, user.user_id, user.name).catch((err) => console.error("Failed to resend verification email:", err));
+  return res.status(400).json({
+    success: false,
+    reason: "not_verified",
+    message: "Verify your email first. We've sent you a new link.",
+  });
+};
+
 export const signinwithPhone = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const phone = asString(req.body.phone);
@@ -194,6 +220,7 @@ export const signinwithPhone = async (req: Request, res: Response, next: NextFun
     const phonenumber = normalisePhone(phone);
     const user = await UserData.findOne({ phone: phonenumber });
     if (!user) return res.status(400).json({ success: false, message: "Phone number does not exist" });
+    if (!user.isVerified) return refuseUnverified(user, res);
 
     const otp = await issueOTP(user.user_id);
     const text = `Your verification code is ${otp}.\n\nThis password will expire in 5 minutes.\n\n`;
@@ -211,9 +238,16 @@ export const signinwithEmail = async (req: Request, res: Response, next: NextFun
 
     const user = await UserData.findOne({ email: email });
     if (!user) return res.status(400).json({ success: false, message: "Email does not exist" });
+    if (!user.isVerified) return refuseUnverified(user, res);
 
     const otp = await issueOTP(user.user_id);
-    sendMailOTP(email, otp, user.name);
+    try {
+      await mailer.otp(email, otp, user.name);
+    } catch (err) {
+      // Don't claim the code was sent when it wasn't: people would wait for an email that never comes.
+      console.error("Error sending OTP email:", err);
+      return res.status(502).json({ success: false, reason: "email_failed", message: "We couldn't send your code. Please try again in a moment." });
+    }
     return res.status(200).json({ success: true, message: "OTP sent" });
   } catch (error) {
     next(error);
@@ -222,7 +256,8 @@ export const signinwithEmail = async (req: Request, res: Response, next: NextFun
 
 export const getALLUsers = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const users = await UserData.find().select("name email phone user_id role isVerified -_id");
+    // Newest sign-ups first (accounts from before timestamps existed have no createdAt and sort last).
+    const users = await UserData.find().select("name email phone user_id role isVerified createdAt -_id").sort({ createdAt: -1 });
     return res.status(200).json({ success: true, message: "users found", data: users });
   } catch (error) {
     next(error);
@@ -263,8 +298,10 @@ export const changeUserRole = async (req: Request<{ userid: string }>, res: Resp
       return res.status(403).json({ success: false, message: "The super admin's role can't be changed here" });
     }
 
+    const wasUser = target.role === "USER";
     target.role = value.role;
     await target.save();
+    if (wasUser && value.role === "ADMIN") mailer.approved({ name: target.name, email: target.email });
     return res.status(200).json({
       success: true,
       message: `${target.name} is now ${value.role}`,

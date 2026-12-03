@@ -38,14 +38,19 @@ export const sendSMS = async (phone: string, text: string) => {
   }
 };
 
+/** The staff website's address (FRONTEND_URL, e.g. https://lic-youth.vercel.app), or "" if not set. */
+export const frontendUrl = () => (process.env.FRONTEND_URL || "").trim().replace(/\/+$/, "");
+
 /**
- * Link in the verification email. PUBLIC_API_URL is this API's public address
- * (e.g. https://api.example.com). On Render, RENDER_EXTERNAL_URL is set automatically;
- * locally it falls back to http://localhost:PORT.
+ * Link in the verification email. With FRONTEND_URL set it opens the website's /admin/verify page,
+ * which calls GET /verify itself. Otherwise it points at the API: PUBLIC_API_URL, then Render's
+ * RENDER_EXTERNAL_URL, then http://localhost:PORT.
  */
 export const verificationUrl = (token: string, userid: string) => {
-  const base = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${(process.env.PORT || "8080").trim()}`).replace(/\/+$/, "");
   const query = new URLSearchParams({ token, userid });
+  const site = frontendUrl();
+  if (site) return `${site}/admin/verify?${query}`;
+  const base = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${(process.env.PORT || "8080").trim()}`).replace(/\/+$/, "");
   return `${base}/api/v1/admin/auth/verify?${query}`;
 };
 
@@ -71,6 +76,42 @@ export const sendMailOTP = async (email: string, otp: string, name: string) => {
   } catch (error) {
     console.error("Error sending OTP email:", error);
   }
+};
+
+const staffLink = (path: string) => {
+  const site = frontendUrl();
+  return site ? `${site}${path}` : null;
+};
+
+/**
+ * Emails for staff accounts, in one object so tests can swap them out.
+ * otp and verification throw on failure; the notifications are best effort and only log.
+ */
+export const mailer = {
+  otp: (email: string, otp: string, name: string) => sendOTPEmail(email, name, otp),
+  verification: (email: string, token: string, userid: string, name: string) => sendMail(email, token, userid, name),
+
+  /** Tells every super admin that a newly verified account is waiting for approval. */
+  approvalRequest: async (superAdmins: { email: string }[], person: { name: string; email: string }) => {
+    for (const admin of superAdmins) {
+      await sendEmail({
+        to: admin.email,
+        subject: `${person.name} is waiting for exec access`,
+        template: "exec-approval-request",
+        context: { person, usersUrl: staffLink("/admin/users"), preheader: `${person.name} verified their email and needs approval.` },
+      }).catch((err) => console.error("Failed to send approval request to", admin.email, err));
+    }
+  },
+
+  /** Tells someone they've been made an admin. */
+  approved: async (person: { name: string; email: string }) => {
+    await sendEmail({
+      to: person.email,
+      subject: "You now have exec access",
+      template: "exec-approved",
+      context: { name: person.name, signInUrl: staffLink("/admin/sign-in"), preheader: "Your Youth Exec portal access is switched on." },
+    }).catch((err) => console.error("Failed to send approval email to", person.email, err));
+  },
 };
 export const sendBirthdayMail = async (email: string, name: string) => {
   try {

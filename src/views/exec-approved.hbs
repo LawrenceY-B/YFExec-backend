@@ -1,0 +1,27 @@
+<h1 class="headline" style="margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; color: #0e141d">
+  You’re in, {{name}}.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 32px; line-height: 1.1; color: #ed5f18">
+  Welcome to the exec team.
+</p>
+
+<div style="height: 1px; background: #3e434a; margin: 32px 0 28px; font-size: 0; line-height: 0">&nbsp;</div>
+
+<p style="margin: 0 0 28px; color: #535c66">
+  You now have exec access to the Youth Exec portal: camp registrations, forms and the member register. Sign in
+  with your email address and we’ll send you a code.
+</p>
+
+{{#if signInUrl}}
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 12px">
+    <tr>
+      <td style="background: #0e141d; border-radius: 999px">
+        <a
+          href="{{signInUrl}}"
+          style="display: inline-block; padding: 16px 30px; font-size: 15px; font-weight: 500; color: #faf5ed; text-decoration: none; border-radius: 999px"
+          >Sign in&nbsp;&nbsp;→</a
+        >
+      </td>
+    </tr>
+  </table>
+{{/if}}

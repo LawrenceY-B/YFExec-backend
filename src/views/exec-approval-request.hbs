@@ -1,0 +1,37 @@
+<h1 class="headline" style="margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; color: #0e141d">
+  {{person.name}} wants in.
+</h1>
+<p class="accent serif" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-style: italic; font-size: 32px; line-height: 1.1; color: #ed5f18">
+  Waiting for your approval.
+</p>
+
+<div style="height: 1px; background: #3e434a; margin: 32px 0 28px; font-size: 0; line-height: 0">&nbsp;</div>
+
+<p style="margin: 0 0 24px; color: #535c66">
+  A new account on the Youth Exec portal has verified its email. They can't see anything until you make them
+  an admin.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 28px">
+  <tr>
+    <td style="background: #ede7de; border-radius: 18px; padding: 18px 22px">
+      <p style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: #0e141d">{{person.name}}</p>
+      <p style="margin: 2px 0 0; font-size: 14px; color: #535c66">{{person.email}}</p>
+    </td>
+  </tr>
+</table>
+
+{{#if usersUrl}}
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 12px">
+    <tr>
+      <td style="background: #0e141d; border-radius: 999px">
+        <a
+          href="{{usersUrl}}"
+          style="display: inline-block; padding: 16px 30px; font-size: 15px; font-weight: 500; color: #faf5ed; text-decoration: none; border-radius: 999px"
+          >Review in the portal&nbsp;&nbsp;→</a
+        >
+      </td>
+    </tr>
+  </table>
+{{/if}}
+<p style="margin: 0; font-size: 13px; color: #535c66">If you don't know who this is, leave them as they are.</p>

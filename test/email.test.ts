@@ -13,6 +13,21 @@ const render = async (template: string, context: Record<string, unknown>) => {
 };
 
 describe("email templates render", () => {
+  it("exec approval request and approved", async () => {
+    const req = await render("exec-approval-request", {
+      person: { name: "Kofi Boateng", email: "kofi@example.com" },
+      usersUrl: "https://lic-youth.vercel.app/admin/users",
+    });
+    assert.match(req, /Kofi Boateng wants in/);
+    assert.match(req, /kofi@example.com/);
+    assert.match(req, /href="https:\/\/lic-youth.vercel.app\/admin\/users"/);
+    const ok = await render("exec-approved", { name: "Kofi", signInUrl: "https://lic-youth.vercel.app/admin/sign-in" });
+    assert.match(ok, /You’re in, Kofi/);
+    assert.match(ok, /admin\/sign-in/);
+    const noLink = await render("exec-approved", { name: "Kofi", signInUrl: null });
+    assert.ok(!noLink.includes(">Sign in"));
+  });
+
   it("otp", async () => {
     const html = await render("otp", { name: "Ama", otp: "123456" });
     assert.match(html, /123456/);
