@@ -26,8 +26,8 @@ async function main() {
     console.warn(`Note: these accounts are also SUPER_ADMIN: ${others.map((o) => o.email).join(", ")}`);
   }
 
-  user.role = "SUPER_ADMIN";
-  await user.save();
+  // updateOne, not save(): verified accounts have no verificationToken left, which save() would reject.
+  await UserData.updateOne({ user_id: user.user_id }, { $set: { role: "SUPER_ADMIN" } });
   console.log(`✅ ${user.name} (${email}) is now SUPER_ADMIN. Sign in again to use it.`);
 }
 
