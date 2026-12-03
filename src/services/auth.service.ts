@@ -40,10 +40,11 @@ export const sendSMS = async (phone: string, text: string) => {
 
 /**
  * Link in the verification email. PUBLIC_API_URL is this API's public address
- * (e.g. https://api.example.com); locally it falls back to http://localhost:PORT.
+ * (e.g. https://api.example.com). On Render, RENDER_EXTERNAL_URL is set automatically;
+ * locally it falls back to http://localhost:PORT.
  */
 export const verificationUrl = (token: string, userid: string) => {
-  const base = (process.env.PUBLIC_API_URL || `http://localhost:${(process.env.PORT || "8080").trim()}`).replace(/\/+$/, "");
+  const base = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${(process.env.PORT || "8080").trim()}`).replace(/\/+$/, "");
   const query = new URLSearchParams({ token, userid });
   return `${base}/api/v1/admin/auth/verify?${query}`;
 };

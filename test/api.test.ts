@@ -314,3 +314,12 @@ describe("form builder endpoints", () => {
     assert.equal(c.status, 400);
   });
 });
+
+describe("health check", () => {
+  it("GET /health answers without a login", async () => {
+    const res = await request(app).get("/health");
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.database, "disconnected"); // no DB in tests
+  });
+});

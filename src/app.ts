@@ -1,6 +1,7 @@
 import cors from "cors";
 import "dotenv/config";
 import express from "express";
+import mongoose from "mongoose";
 import { createServer } from "http";
 import { DB_Connection } from "./database/db";
 import ErrorHandler from "./middlewares/ErrorHandler";
@@ -41,6 +42,11 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
+// Used by Render's health check. 200 once the server is up; `database` shows whether MongoDB is connected.
+app.get("/health", (_req, res) => {
+  res.status(200).json({ ok: true, database: mongoose.connection.readyState === 1 ? "connected" : "disconnected" });
+});
+
 app
   .use("/api/members", UserRoutes)
   .use("/api/camp", CampRoutes)
