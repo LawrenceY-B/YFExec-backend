@@ -362,3 +362,16 @@ describe("camp dates", () => {
     assert.equal(saved.eventEndsOn, null);
   });
 });
+
+describe("validateSchedule minAge", () => {
+  const current = { closesAt: null, eventStartsOn: null, eventEndsOn: null };
+  it("accepts a whole number, clears with null and keeps it when omitted", () => {
+    assert.equal(validateSchedule({ opensAt: null, closesAt: null, minAge: 11 }, current, NOW).value?.minAge, 11);
+    assert.equal(validateSchedule({ opensAt: null, closesAt: null, minAge: null }, current, NOW).value?.minAge, null);
+    assert.ok(!("minAge" in validateSchedule({ opensAt: null, closesAt: null }, current, NOW).value!));
+  });
+  it("rejects anything else", () => {
+    for (const bad of [0, 11.5, 100, "11"])
+      assert.equal(validateSchedule({ opensAt: null, closesAt: null, minAge: bad }, current, NOW).problems[0]?.path, "minAge");
+  });
+});

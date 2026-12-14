@@ -120,3 +120,18 @@ describe("email templates render", () => {
     assert.match(html, /1 person to celebrate/);
   });
 });
+
+describe("email logo", () => {
+  it("shows the logo from the website when FRONTEND_URL is set, and the dot otherwise", async () => {
+    const before = process.env.FRONTEND_URL;
+    try {
+      process.env.FRONTEND_URL = "https://lic-youth.vercel.app/";
+      assert.match(await render("otp", { name: "Ama", otp: "123456" }), /<img src="https:\/\/lic-youth\.vercel\.app\/images\/logo-email\.png"/);
+      delete process.env.FRONTEND_URL;
+      assert.doesNotMatch(await render("otp", { name: "Ama", otp: "123456" }), /logo-email/);
+    } finally {
+      if (before === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = before;
+    }
+  });
+});

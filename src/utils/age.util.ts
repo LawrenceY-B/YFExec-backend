@@ -13,6 +13,17 @@ export const ageOn = (dob: unknown, on: Date): number | null => {
  * Whether a registrant is under 18 at camp: from the date of birth (every camp form has one), measured
  * at the camp's first day when set, otherwise today. Falls back to an "age" answer if the date is missing.
  */
+export const tooYoungForCamp = (
+  dob: unknown,
+  minAge: number | null | undefined,
+  eventStartsOn?: string | null,
+  now = new Date()
+): boolean => {
+  if (!minAge) return false;
+  const age = ageOn(dob, eventStartsOn ? new Date(`${eventStartsOn}T00:00:00Z`) : now);
+  return age !== null && age < minAge;
+};
+
 export const isMinorAtCamp = (
   details: { dob?: unknown; age?: unknown },
   eventStartsOn?: string | null,

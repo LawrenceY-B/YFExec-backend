@@ -59,6 +59,7 @@ const present = (form: IFormSchema, submissions: number) => ({
   closesAt: toIso(form.closesAt),
   eventStartsOn: form.eventStartsOn ?? null,
   eventEndsOn: form.eventEndsOn ?? null,
+  minAge: form.minAge ?? null,
   registrationState: registrationState(form),
   warnings: missingCoreFields(form.formId as FormType, form.schema),
 });

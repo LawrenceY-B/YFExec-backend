@@ -58,11 +58,23 @@ const parseEventDate = (value: unknown, path: "eventStartsOn" | "eventEndsOn", p
   return value;
 };
 
+export const MIN_AGE_LIMITS = { min: 1, max: 99 };
+
+const parseMinAge = (value: unknown, problems: StructureProblem[]) => {
+  if (value === undefined || value === null) return value;
+  if (!Number.isInteger(value) || (value as number) < MIN_AGE_LIMITS.min || (value as number) > MIN_AGE_LIMITS.max) {
+    problems.push({ path: "minAge", message: `Minimum age must be a whole number from ${MIN_AGE_LIMITS.min} to ${MIN_AGE_LIMITS.max}, or none` });
+    return undefined;
+  }
+  return value as number;
+};
+
 export interface ScheduleUpdate {
   opensAt: Date | null;
   closesAt: Date | null;
   eventStartsOn?: string | null;
   eventEndsOn?: string | null;
+  minAge?: number | null;
 }
 
 /**
@@ -71,7 +83,7 @@ export interface ScheduleUpdate {
  * eventStartsOn / eventEndsOn are optional keys: omitted means unchanged, null clears.
  */
 export const validateSchedule = (
-  body: { opensAt?: unknown; closesAt?: unknown; eventStartsOn?: unknown; eventEndsOn?: unknown },
+  body: { opensAt?: unknown; closesAt?: unknown; eventStartsOn?: unknown; eventEndsOn?: unknown; minAge?: unknown },
   current: Pick<IFormSchema, "closesAt" | "eventStartsOn" | "eventEndsOn">,
   now = new Date()
 ): { value: ScheduleUpdate; problems: [] } | { value: null; problems: StructureProblem[] } => {
@@ -80,6 +92,7 @@ export const validateSchedule = (
   const closesAt = parseScheduleDate(body.closesAt, "closesAt", problems);
   const eventStartsOn = parseEventDate(body.eventStartsOn, "eventStartsOn", problems);
   const eventEndsOn = parseEventDate(body.eventEndsOn, "eventEndsOn", problems);
+  const minAge = parseMinAge(body.minAge, problems);
   if (problems.length || opensAt === undefined || closesAt === undefined) return { value: null, problems };
 
   if (opensAt && closesAt && closesAt.getTime() <= opensAt.getTime()) {
@@ -101,6 +114,7 @@ export const validateSchedule = (
   const value: ScheduleUpdate = { opensAt, closesAt };
   if (eventStartsOn !== undefined) value.eventStartsOn = eventStartsOn;
   if (eventEndsOn !== undefined) value.eventEndsOn = eventEndsOn;
+  if (minAge !== undefined) value.minAge = minAge;
   return { value, problems: [] };
 };
 

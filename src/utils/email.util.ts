@@ -26,6 +26,11 @@ const gmailTransport = () =>
 /**
  * @param transporter Only for tests (e.g. nodemailer's jsonTransport, which renders without sending).
  */
+export const emailLogoUrl = () => {
+    const site = (process.env.FRONTEND_URL || "").trim().replace(/\/+$/, "");
+    return site ? `${site}/images/logo-email.png` : null;
+};
+
 export const sendEmail = async (options: EmailOptions, transporter: Transporter = gmailTransport()) => {
     const viewPath = options.templatePath || "./src/views/";
 
@@ -49,7 +54,7 @@ export const sendEmail = async (options: EmailOptions, transporter: Transporter 
         to: options.to,
         subject: options.subject,
         template: options.template,
-        context: { currentYear: new Date().getFullYear(), title: options.subject, ...options.context },
+        context: { currentYear: new Date().getFullYear(), title: options.subject, logoUrl: emailLogoUrl(), ...options.context },
     };
 
     return new Promise((resolve, reject) => {

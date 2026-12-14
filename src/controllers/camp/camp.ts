@@ -3,7 +3,7 @@ import { ResponseCode } from "../../global/enums/response";
 import { ICampAttendeeDetails, ICampFormPayload } from "../../interfaces/camp";
 import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import { validateCampFormSubmission, validateCampYearAndType } from "../../services/camp.service";
-import { isMinorAtCamp } from "../../utils/age.util";
+import { isMinorAtCamp, tooYoungForCamp } from "../../utils/age.util";
 import { validateSubmission } from "../../services/formBuilder.service";
 import { formatCampDates, toIso, unavailableBody } from "../../services/formSchedule.service";
 import { AttendeeRecord, buildCampAttendeesWorkbook, summarise } from "../../services/campExport.service";
@@ -22,7 +22,7 @@ export const getFormSchema = async (req: Request<{ year: string; type: string }>
     }
     const form = await campFormData
       .findOne({ year: parseInt(year), formId: type })
-      .select("schema year formId status opensAt closesAt eventStartsOn eventEndsOn -_id")
+      .select("schema year formId status opensAt closesAt eventStartsOn eventEndsOn minAge -_id")
       .lean();
     // Only an open form is served; otherwise say why (not open yet, ended, or not published).
     const unavailable = unavailableBody(form);
@@ -36,6 +36,7 @@ export const getFormSchema = async (req: Request<{ year: string; type: string }>
       closesAt: toIso(form!.closesAt),
       eventStartsOn: form!.eventStartsOn ?? null,
       eventEndsOn: form!.eventEndsOn ?? null,
+      minAge: form!.minAge ?? null,
     };
     return res.status(200).json({
       success: true,
@@ -81,6 +82,15 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
       });
     }
     const details = checked.value as unknown as ICampAttendeeDetails;
+    if (tooYoungForCamp(details.dob, form.minAge, form.eventStartsOn)) {
+      const message = minAgeMessage(form.minAge!, form.eventStartsOn);
+      return res.status(400).json({
+        success: false,
+        responseCode: ResponseCode.VALIDATION_ERROR,
+        message,
+        errors: [{ path: "dob", message }],
+      });
+    }
 
     const existingSubmission = await CampAttendeesData.findOne({
       "details.firstName": details.firstName,
@@ -126,6 +136,9 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
     next(error);
   }
 };
+
+export const minAgeMessage = (minAge: number, eventStartsOn?: string | null) =>
+  `You must be at least ${minAge} years old ${eventStartsOn ? "by the first day of camp" : "to register"}`;
 
 const FORM_ID = "camp-registration";
 

@@ -21,6 +21,7 @@ export interface IFormSchema {
   /** First and last day of the camp itself, YYYY-MM-DD (calendar dates, no time). */
   eventStartsOn?: string | null;
   eventEndsOn?: string | null;
+  minAge?: number | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

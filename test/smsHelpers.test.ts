@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ageOn, isMinorAtCamp } from "../src/utils/age.util";
+import { ageOn, isMinorAtCamp, tooYoungForCamp } from "../src/utils/age.util";
 import { toInternationalPhone } from "../src/utils/phone.util";
 
 describe("toInternationalPhone", () => {
@@ -33,5 +33,16 @@ describe("isMinorAtCamp", () => {
     assert.equal(ageOn("not a date", now), null);
     assert.equal(ageOn("2030-01-01", now), null);
     assert.equal(ageOn("2000-12-03", now), 26);
+  });
+});
+
+describe("tooYoungForCamp", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  it("measures age on the first day of camp", () => {
+    assert.equal(tooYoungForCamp("2016-01-07", 11, "2027-01-07", now), false);
+    assert.equal(tooYoungForCamp("2016-01-08", 11, "2027-01-07", now), true);
+  });
+  it("allows everyone when there is no minimum age", () => {
+    assert.equal(tooYoungForCamp("2024-01-01", null, "2027-01-07", now), false);
   });
 });
