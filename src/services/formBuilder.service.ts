@@ -45,6 +45,10 @@ const fieldSchema = Joi.object({
   options: Joi.array().items(Joi.string().trim().min(1).max(LIMITS.optionLength)).max(LIMITS.options),
   exclusiveOptions: Joi.array().items(Joi.string().trim().min(1).max(LIMITS.optionLength)).max(LIMITS.options),
   link: Joi.string().allow("").uri({ scheme: ["http", "https"] }),
+  showIf: Joi.object({
+    fieldId: Joi.string().pattern(ID_PATTERN).required(),
+    anyOf: Joi.array().items(Joi.string().trim().min(1).max(LIMITS.optionLength)).min(1).max(LIMITS.options).required(),
+  }),
 });
 
 const sectionSchema = Joi.object({
@@ -132,6 +136,7 @@ export const normaliseFormStructure = (
       if (f.description) field.description = f.description;
       if (f.placeholder) field.placeholder = f.placeholder;
       if (f.link) field.link = f.link;
+      if (f.showIf) field.showIf = { fieldId: f.showIf.fieldId, anyOf: [...new Set(f.showIf.anyOf)] };
       if (OPTION_FIELD_TYPES.includes(f.type)) {
         const options = f.options ?? [];
         if (options.length === 0) {
@@ -162,6 +167,7 @@ export const normaliseFormStructure = (
     return section;
   });
 
+  problems.push(...showIfProblems(sections));
   if (problems.length) return { value: null, problems };
 
   const form: CampFormSchema = { formTitle: value.formTitle, sections };
@@ -171,6 +177,47 @@ export const normaliseFormStructure = (
 };
 
 const allFields = (form: CampFormSchema) => form.sections.flatMap((s) => s.fields);
+
+/** A showIf must point at an earlier choice question and only name its options. Earlier-only rules out loops. */
+const showIfProblems = (sections: Section[]): StructureProblem[] => {
+  const problems: StructureProblem[] = [];
+  const earlier = new Map<string, Field>();
+  sections.forEach((s, si) =>
+    s.fields.forEach((f, fi) => {
+      if (f.showIf) {
+        const path = `sections.${si}.fields.${fi}.showIf`;
+        const controller = earlier.get(f.showIf.fieldId);
+        if (!controller)
+          problems.push({ path, message: `"${f.label}" can only depend on a question that comes before it` });
+        else if (!OPTION_FIELD_TYPES.includes(controller.type))
+          problems.push({ path, message: `"${f.label}" can only depend on a question with options` });
+        else {
+          const missing = f.showIf.anyOf.find((o) => !controller.options?.includes(o));
+          if (missing !== undefined)
+            problems.push({ path, message: `"${missing}" isn't one of the options of "${controller.label}"` });
+        }
+      }
+      earlier.set(f.id, f);
+    })
+  );
+  return problems;
+};
+
+/** Whether a question is shown for these answers. A question whose controlling question is hidden is hidden too. */
+export const visibleFieldIds = (form: CampFormSchema, answers: Record<string, unknown>): Set<string> => {
+  const visible = new Set<string>();
+  for (const f of allFields(form)) {
+    if (!f.showIf) {
+      visible.add(f.id);
+      continue;
+    }
+    if (!visible.has(f.showIf.fieldId)) continue;
+    const answer = answers[f.showIf.fieldId];
+    const given = Array.isArray(answer) ? answer : [answer];
+    if (f.showIf.anyOf.some((o) => given.includes(o))) visible.add(f.id);
+  }
+  return visible;
+};
 
 /** Core fields a form type needs that are missing or have the wrong type. */
 export const missingCoreFields = (formType: FormType, form: CampFormSchema): StructureProblem[] => {
@@ -219,8 +266,11 @@ export const validateSubmission = (
 ): { value: Record<string, unknown>; problems: [] } | { value: null; problems: StructureProblem[] } => {
   const problems: StructureProblem[] = [];
   const clean: Record<string, unknown> = {};
+  const visible = visibleFieldIds(form, details);
 
   for (const f of allFields(form)) {
+    // Answers to hidden questions are dropped, and hidden questions are never required.
+    if (!visible.has(f.id)) continue;
     const raw = details[f.id];
     const empty =
       raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "") || (Array.isArray(raw) && raw.length === 0);

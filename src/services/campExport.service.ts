@@ -81,7 +81,8 @@ export const summarise = (attendees: AttendeeRecord[], form: CampFormSchema) => 
   const availability = form.sections.flatMap((s) => s.fields).find((f) => f.id === "availability");
   const days = (availability?.options ?? []).map((option) => ({
     option,
-    count: count((d) => Array.isArray(d.availability) && d.availability.includes(option)),
+    // 2027 onwards: "Yes" to the full-duration question means every day, with no days ticked.
+    count: count((d) => yes(d.fullDuration) || (Array.isArray(d.availability) && d.availability.includes(option))),
   }));
 
   const supportAmounts = attendees

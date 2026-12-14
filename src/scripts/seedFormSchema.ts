@@ -3,8 +3,9 @@
  *
  * Usage: npm run seed:form -- 2027
  *
- * To set up a new camp, add an entry to CAMPS below. Re-running for a year replaces
- * that year's form only; registrations already submitted are not touched.
+ * To set up a new camp, add an entry to CAMPS below. If the year already has a form, only its
+ * questions, camp dates and (when set below) registration window change: its status and history stay.
+ * Registrations already submitted are not touched.
  */
 import dotenv from "dotenv";
 import mongoose from "mongoose";
@@ -21,6 +22,13 @@ interface CampConfig {
   whatsappLink: string;
   /** Prospectus, rules and consent form. Sent in the confirmation SMS and email. */
   prospectusUrl: string;
+  /** Registration window (UTC, YYYY-MM-DD, from the start of that day). Left out: kept as it is. */
+  opensOn?: string;
+  closesOn?: string;
+  /** Where camp is held. Only the 2027 layout shows it. */
+  venue?: string;
+  /** Builds this year's form. Defaults to buildCampForm (the 2026 layout). */
+  build?: (c: CampConfig) => CampFormSchema;
 }
 
 export const CAMPS: Record<number, CampConfig> = {
@@ -33,10 +41,11 @@ export const CAMPS: Record<number, CampConfig> = {
   },
   2027: {
     year: 2027,
-    startDate: "TODO-2027-start", // e.g. "2027-01-01"
-    endDate: "TODO-2027-end",
-    whatsappLink: "TODO: Camp 2027 WhatsApp group link",
-    prospectusUrl: "TODO: Camp 2027 prospectus link",
+    startDate: "2027-01-07",
+    endDate: "2027-01-10",
+    whatsappLink: "https://chat.whatsapp.com/CIQ3z2zIRgpF6ApjeKWeRc",
+    prospectusUrl: "https://drive.google.com/file/d/1En6fN2N6dE_a3tXECJpyE-HCKskupJlq/view?usp=sharing",
+    venue: "Hephzibah Christian Centre, Peduase (Aburi)",
   },
 };
 
@@ -251,14 +260,26 @@ async function seed() {
     const year = Number(process.argv[2]);
     const config = CAMPS[year];
     if (!config) throw new Error(`Usage: npm run seed:form -- <year>. Configured years: ${Object.keys(CAMPS).join(", ")}`);
-    const schema = buildCampForm(config);
+    const schema = (config.build ?? buildCampForm)(config);
 
     await mongoose.connect(`${process.env.DB_URL}`, {});
     const formId = "camp-registration";
 
-    await campFormData.deleteMany({ formId, year });
-    await new campFormData({ formId, year, schema, status: "published", isActive: true, version: 1, createdBy: "seed script", eventStartsOn: config.startDate, eventEndsOn: config.endDate }).save();
-    console.log(`✅ Camp ${year} form seeded successfully!`);
+    const window = {
+      ...(config.opensOn ? { opensAt: parseDay(config.opensOn) } : {}),
+      ...(config.closesOn ? { closesAt: parseDay(config.closesOn) } : {}),
+    };
+    const existing = await campFormData.findOne({ formId, year });
+    if (existing) {
+      await campFormData.updateOne(
+        { _id: existing._id },
+        { $set: { schema, eventStartsOn: config.startDate, eventEndsOn: config.endDate, updatedBy: "seed script", ...window }, $inc: { version: 1 } }
+      );
+      console.log(`✅ Camp ${year} form updated (status: ${existing.status}).`);
+    } else {
+      await new campFormData({ formId, year, schema, status: "published", isActive: true, version: 1, createdBy: "seed script", eventStartsOn: config.startDate, eventEndsOn: config.endDate, ...window }).save();
+      console.log(`✅ Camp ${year} form created.`);
+    }
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {
@@ -266,6 +287,210 @@ async function seed() {
     process.exit(1);
   }
 }
+
+/**
+ * The 2027 form: the exec's Google Form ("LIC Youth Camp 2027 Registration"), polished.
+ * Follow-up questions use showIf, so people only see (and must answer) the ones that apply to them.
+ * Gender isn't on the Google Form but the registration flow needs it (rooms, attendance).
+ */
+export const buildCamp2027Form = (c: CampConfig): CampFormSchema => {
+  const start = parseDay(c.startDate);
+  const end = parseDay(c.endDate);
+  const campDays: Date[] = [];
+  for (let d = new Date(start); d <= end; d = new Date(d.getTime() + 86_400_000)) campDays.push(d);
+  const dayOption = (d: Date) => `${weekday(d)} ${shortDate(d)}`;
+  const range = `${weekday(start)} ${ordinal(start.getUTCDate())} to ${weekday(end)} ${shortDate(end)}`;
+  const students = ["JHS Student", "SHS Student", "Tertiary Student"];
+
+  return {
+    formTitle: `LIC Youth Camp ${c.year} registration`,
+    description: [
+      "Theme: The Daily Devoted Disciple",
+      "Key verse: Acts 6:4",
+      `Date: ${range}`,
+      `Venue: ${c.venue ?? "To be announced"}`,
+      "",
+      "The LIC Youth Retreat is a period of retreat into God's presence during which the youth of LIC seek God for a refreshing in their spiritual lives. That is how we start the year right. For better is one day in God's court, than a thousand elsewhere (Ps 84:10).",
+      "",
+      `Join us for LIC Youth Camp ${c.year}, a time of spiritual renewal, fellowship, prayer and growth in God’s Word. Register below to be part of this life-transforming experience as we seek to become The Daily Devoted Disciple God wants us to be.`,
+    ].join("\n"),
+    prospectusUrl: c.prospectusUrl,
+    sections: [
+      {
+        id: "personalInfo",
+        title: "Personal details",
+        description: "Please fill as honestly as possible.",
+        fields: [
+          { id: "timestamp", label: "Timestamp", type: "datetime" },
+          { id: "firstName", label: "First name", type: "text", required: true },
+          { id: "surname", label: "Surname", type: "text", required: true },
+          { id: "otherNames", label: "Other name(s)", type: "text" },
+          { id: "gender", label: "Gender", type: "radio", options: ["Male", "Female"], required: true },
+          { id: "dob", label: "Date of birth", type: "date", required: true },
+          { id: "phoneNumber", label: "Phone number", type: "tel", required: true },
+          {
+            id: "whatsappSame",
+            label: "Is this also your WhatsApp number?",
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "whatsappNumber",
+            label: "WhatsApp number",
+            type: "tel",
+            required: true,
+            showIf: { fieldId: "whatsappSame", anyOf: ["No"] },
+          },
+          { id: "email", label: "Email address", type: "email", required: true },
+          { id: "residence", label: "Area of residence", type: "text", placeholder: "e.g. Madina", required: true },
+          { id: "homeChurch", label: "Which church do you attend?", type: "radio", options: ["LIC", "Other"], required: true },
+          {
+            id: "otherChurch",
+            label: "Name of your church",
+            type: "text",
+            required: true,
+            showIf: { fieldId: "homeChurch", anyOf: ["Other"] },
+          },
+          {
+            id: "ycMember",
+            label: "Are you a member of the LIC Youth Fellowship?",
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "cellGroupName",
+            label: "What is the name of your Bible Study / Care Cell?",
+            type: "text",
+            showIf: { fieldId: "ycMember", anyOf: ["Yes"] },
+          },
+          {
+            id: "category",
+            label: "What category describes you?",
+            type: "radio",
+            options: [...students, "Worker", "Other"],
+            required: true,
+          },
+          {
+            id: "school",
+            label: "What school do you attend?",
+            type: "text",
+            required: true,
+            showIf: { fieldId: "category", anyOf: students },
+          },
+        ],
+      },
+      {
+        id: "campInfo",
+        title: "Camp participation",
+        fields: [
+          {
+            id: "firstTime",
+            label: "Is this your first time coming for youth camp?",
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "fullDuration",
+            label: "Will you be attending the full duration of the camp?",
+            description: range,
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "availability",
+            label: "Which days will you be available?",
+            type: "checkbox",
+            options: campDays.map(dayOption),
+            required: true,
+            showIf: { fieldId: "fullDuration", anyOf: ["No"] },
+          },
+          {
+            id: "conditions",
+            label: "Do you have any medical condition the camp organisers should take note of?",
+            description: "E.g. asthma, sickle cell, diabetes, high blood pressure, epilepsy.",
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "conditionDetails",
+            label: "Please state the condition and any medication you take",
+            type: "text",
+            required: true,
+            showIf: { fieldId: "conditions", anyOf: ["Yes"] },
+          },
+          {
+            id: "allergies",
+            label: "Do you have any allergies?",
+            description: "E.g. food (groundnuts, seafood, lactose), medicine (penicillin, chloroquine), dust.",
+            type: "radio",
+            options: ["Yes", "No"],
+            required: true,
+          },
+          {
+            id: "allergyDetails",
+            label: "Please state the allergy",
+            type: "text",
+            required: true,
+            showIf: { fieldId: "allergies", anyOf: ["Yes"] },
+          },
+          { id: "emergencyName", label: "Who should be contacted in case of emergency? (Their name)", type: "text", required: true },
+          {
+            id: "emergencyRelation",
+            label: "Their relationship to you",
+            type: "text",
+            placeholder: "e.g. Father, Mother, Sister",
+            required: true,
+          },
+          { id: "emergencyContact", label: "Their phone number", type: "tel", required: true },
+        ],
+      },
+      {
+        id: "expectations",
+        title: "Camp expectations",
+        fields: [
+          { id: "expectation", label: `What are your expectations for Camp ${c.year}?`, type: "textarea" },
+          { id: "comments", label: "Any concerns we should take note of?", type: "textarea" },
+          {
+            id: "declaration",
+            label: `I hereby declare that I will abide by all the rules and regulations governing the camp and shall be willing to help in every way possible to make Camp ${c.year} a success, so help me God!`,
+            description: "If you are under 18, a parent or guardian must also sign the consent form in the camp prospectus.",
+            type: "checkbox",
+            options: ["Yes I do"],
+            required: true,
+          },
+        ],
+      },
+      {
+        id: "tshirt",
+        title: "Camp T-shirt details",
+        description:
+          "Please select your T-shirt size and preferred colour carefully, as these details will be used for the production of your camp T-shirt. The cost is included in the GH₵200 registration fee.",
+        fields: [
+          {
+            id: "tshirtSize",
+            label: "T-shirt size: (Please select your preferred size)",
+            type: "radio",
+            options: ["S (Small)", "M (Medium)", "L (Large)", "XL (Extra Large)", "XXL (2XL)", "XXXL (3XL)"],
+            required: true,
+          },
+          { id: "tshirtColour", label: "Preferred T-shirt colour", type: "radio", options: ["Cream", "Blue", "Black"], required: true },
+        ],
+      },
+      {
+        id: "closing",
+        title: `God bless you for registering for LIC Youth Camp ${c.year}`,
+        description: `Link to WhatsApp Page: ${c.whatsappLink}\n\nLink to Prospectus: ${c.prospectusUrl}`,
+        fields: [],
+      },
+    ],
+  };
+};
+CAMPS[2027].build = buildCamp2027Form;
 
 // Only run when called directly (lets tests import buildCampForm).
 if (require.main === module) seed();

@@ -309,3 +309,58 @@ describe("built-in camp form and template", () => {
     assert.deepEqual(days(normalised(renderTemplate(standardCampTemplate(), 2028))).exclusiveOptions, ["All the days"]);
   });
 });
+
+describe("showIf (follow-up questions)", () => {
+  const form = (): CampFormSchema => ({
+    formTitle: "Camp",
+    sections: [
+      {
+        id: "s",
+        title: "S",
+        fields: [
+          { id: "conditions", label: "Any condition?", type: "radio", options: ["Yes", "No"], required: true },
+          { id: "details", label: "Which?", type: "text", required: true, showIf: { fieldId: "conditions", anyOf: ["Yes"] } },
+          { id: "meds", label: "Medication?", type: "text", required: true, showIf: { fieldId: "details", anyOf: ["x"] } },
+        ],
+      },
+    ],
+  });
+  const chained = (): CampFormSchema => {
+    const f = form();
+    f.sections[0].fields[2] = { id: "days", label: "Days", type: "checkbox", options: ["Fri", "Sat"] , showIf: { fieldId: "conditions", anyOf: ["Yes"] } };
+    f.sections[0].fields.push({ id: "why", label: "Why Sat?", type: "text", required: true, showIf: { fieldId: "days", anyOf: ["Sat"] } });
+    return f;
+  };
+
+  it("accepts a rule on an earlier choice question", () => {
+    const f = chained();
+    assert.deepEqual(normaliseFormStructure(f).problems, []);
+    assert.deepEqual(normaliseFormStructure(f).value!.sections[0].fields[1].showIf, { fieldId: "conditions", anyOf: ["Yes"] });
+  });
+
+  it("rejects rules on a later, missing or non-choice question, or an unknown option", () => {
+    const messages = (f: CampFormSchema) => normaliseFormStructure(f).problems.map((p) => p.message).join(" | ");
+    assert.match(messages(form()), /question with options/); // meds depends on a text question
+    const later = chained();
+    later.sections[0].fields[0].showIf = { fieldId: "days", anyOf: ["Fri"] };
+    assert.match(messages(later), /comes before it/);
+    const badOption = chained();
+    badOption.sections[0].fields[1].showIf = { fieldId: "conditions", anyOf: ["Maybe"] };
+    assert.match(messages(badOption), /"Maybe" isn't one of the options/);
+  });
+
+  it("only requires a follow-up when it's shown, and drops hidden answers", () => {
+    const f = chained();
+    assert.deepEqual(validateSubmission(f, { conditions: "No", details: "stale" }).value, { conditions: "No" });
+    assert.deepEqual(
+      validateSubmission(f, { conditions: "Yes" }).problems.map((p) => p.path),
+      ["details"]
+    );
+    // "why" depends on "days", which is hidden when conditions is No.
+    assert.deepEqual(validateSubmission(f, { conditions: "No", days: ["Sat"] }).problems, []);
+    assert.deepEqual(
+      validateSubmission(f, { conditions: "Yes", details: "Asthma", days: ["Sat"] }).problems.map((p) => p.path),
+      ["why"]
+    );
+  });
+});

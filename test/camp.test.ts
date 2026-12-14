@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as XLSX from "xlsx";
 import { buildCampForm, CAMPS } from "../src/scripts/seedFormSchema";
+import { missingCoreFields, normaliseFormStructure } from "../src/services/formBuilder.service";
 import { buildCampAttendeesWorkbook, summarise } from "../src/services/campExport.service";
 
 const form = buildCampForm(CAMPS[2026]);
@@ -93,6 +94,15 @@ describe("camp attendee export", () => {
     );
   });
 
+  it("counts a full-duration camper on every day (2027 layout)", () => {
+    const form2027 = CAMPS[2027].build!(CAMPS[2027]);
+    const people = [
+      { details: { fullDuration: "Yes", availability: [] } },
+      { details: { fullDuration: "No", availability: ["Friday 8th January, 2027"] } },
+    ] as unknown as Parameters<typeof summarise>[0];
+    assert.deepEqual(summarise(people, form2027).availability.map((d) => d.count), [1, 2, 1, 1]);
+  });
+
   it("still produces a workbook with no registrations", () => {
     const empty = read(buildCampAttendeesWorkbook(2027, [], form));
     assert.deepEqual(empty.SheetNames, ["Summary", "Male", "Female", "Medical & Allergies", "Under 18", "All"]);
@@ -121,7 +131,28 @@ describe("camp form generator", () => {
   });
 
   it("refuses to build while details are still TODO", () => {
-    assert.throws(() => buildCampForm(CAMPS[2027]), /fill in/);
+    assert.throws(() => buildCampForm({ ...camp2027, whatsappLink: "TODO: link" }), /fill in/);
+  });
+
+  it("builds the 2027 form from the Google Form layout", () => {
+    const f = CAMPS[2027].build!(CAMPS[2027]);
+    const fields = f.sections.flatMap((s) => s.fields);
+    const byId = (id: string) => fields.find((x) => x.id === id)!;
+    assert.equal(f.formTitle, "LIC Youth Camp 2027 registration");
+    assert.deepEqual(f.sections.map((s) => s.title), [
+      "Personal details", "Camp participation", "Camp expectations", "Camp T-shirt details",
+      "God bless you for registering for LIC Youth Camp 2027",
+    ]);
+    assert.match(f.description!, /Date: Thursday 7th to Sunday 10th January, 2027/);
+    assert.match(f.description!, /Venue: Hephzibah/);
+    assert.deepEqual(byId("availability").options, [
+      "Thursday 7th January, 2027", "Friday 8th January, 2027", "Saturday 9th January, 2027", "Sunday 10th January, 2027",
+    ]);
+    assert.deepEqual(byId("availability").showIf, { fieldId: "fullDuration", anyOf: ["No"] });
+    assert.ok(!byId("age"));
+    assert.equal(normaliseFormStructure(f).problems.length, 0);
+    assert.deepEqual(missingCoreFields("camp-registration", f), []);
+    assert.ok(!JSON.stringify(f).includes("2026"));
   });
 
   it("rejects bad dates", () => {

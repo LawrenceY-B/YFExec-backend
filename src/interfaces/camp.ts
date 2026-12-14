@@ -75,7 +75,7 @@ export const OPTION_FIELD_TYPES: readonly FieldType[] = ["radio", "checkbox", "s
 /** Field types that allow several answers, and so can have exclusiveOptions. */
 export const MULTI_ANSWER_TYPES: readonly FieldType[] = ["checkbox", "multiselect"];
 /** Every property a field can have, in the order the builder shows them. */
-export const FIELD_PROPERTIES = ["id", "label", "type", "required", "description", "placeholder", "options", "exclusiveOptions", "link"] as const;
+export const FIELD_PROPERTIES = ["id", "label", "type", "required", "description", "placeholder", "options", "exclusiveOptions", "link", "showIf"] as const;
 
 
 export interface Field {
@@ -89,6 +89,14 @@ export interface Field {
   /** checkbox / multiselect only: options that must be the only answer when chosen ("All the days", "None"). */
   exclusiveOptions?: string[];
   link?: string;
+  /** Only shown (and only required) when an earlier question's answer includes one of anyOf. */
+  showIf?: ShowIf;
+}
+
+export interface ShowIf {
+  /** An earlier single-choice, dropdown or checkbox question. */
+  fieldId: string;
+  anyOf: string[];
 }
 export interface ICampAttendeeDetails {
   timestamp?: string;
