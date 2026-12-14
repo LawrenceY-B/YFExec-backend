@@ -96,16 +96,18 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
       "details.firstName": details.firstName,
       "details.surname": details.surname,
       "details.dob": details.dob,
+      "details.phoneNumber": details.phoneNumber,
+      "details.email": details.email,
       year: year,
       formId: formId,
-    });
+    }).collation({ locale: "en", strength: 2 });
     if (existingSubmission) {
       return res
         .status(409)
         .json({
           success: false,
           responseCode: ResponseCode.CONFLICT,
-          message: "Duplicate submission detected. A submission with the same name and date of birth already exists.",
+          message: "You have already registered with these details. Check your email for the confirmation.",
         });
     }
 
