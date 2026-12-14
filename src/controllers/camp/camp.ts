@@ -82,8 +82,8 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
       });
     }
     const details = checked.value as unknown as ICampAttendeeDetails;
-    if (tooYoungForCamp(details.dob, form.minAge, form.eventStartsOn)) {
-      const message = minAgeMessage(form.minAge!, form.eventStartsOn);
+    if (tooYoungForCamp(details.dob, form.minAge)) {
+      const message = minAgeMessage(form.minAge!);
       return res.status(400).json({
         success: false,
         responseCode: ResponseCode.VALIDATION_ERROR,
@@ -137,8 +137,7 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
   }
 };
 
-export const minAgeMessage = (minAge: number, eventStartsOn?: string | null) =>
-  `You must be at least ${minAge} years old ${eventStartsOn ? "by the first day of camp" : "to register"}`;
+export const minAgeMessage = (minAge: number) => `Campers must be ${minAge} years or older`;
 
 const FORM_ID = "camp-registration";
 

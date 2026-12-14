@@ -38,11 +38,11 @@ describe("isMinorAtCamp", () => {
 
 describe("tooYoungForCamp", () => {
   const now = new Date("2026-12-14T12:00:00Z");
-  it("measures age on the first day of camp", () => {
-    assert.equal(tooYoungForCamp("2016-01-07", 11, "2027-01-07", now), false);
-    assert.equal(tooYoungForCamp("2016-01-08", 11, "2027-01-07", now), true);
+  it("measures age on the day the form is filled in", () => {
+    assert.equal(tooYoungForCamp("2015-12-14", 11, now), false);
+    assert.equal(tooYoungForCamp("2015-12-15", 11, now), true);
   });
   it("allows everyone when there is no minimum age", () => {
-    assert.equal(tooYoungForCamp("2024-01-01", null, "2027-01-07", now), false);
+    assert.equal(tooYoungForCamp("2024-01-01", null, now), false);
   });
 });
