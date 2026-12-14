@@ -3,9 +3,7 @@ import { ResponseCode } from "../../global/enums/response";
 import { ICampAttendeeDetails, ICampFormPayload } from "../../interfaces/camp";
 import { CampAttendeesData, campFormData } from "../../models/camp.model";
 import { validateCampFormSubmission, validateCampYearAndType } from "../../services/camp.service";
-import { sendSMS } from "../../services/auth.service";
 import { isMinorAtCamp } from "../../utils/age.util";
-import { toInternationalPhone } from "../../utils/phone.util";
 import { validateSubmission } from "../../services/formBuilder.service";
 import { formatCampDates, toIso, unavailableBody } from "../../services/formSchedule.service";
 import { AttendeeRecord, buildCampAttendeesWorkbook, summarise } from "../../services/campExport.service";
@@ -113,48 +111,20 @@ export const submitCampForm = async (req: Request, res: Response, next: NextFunc
         .json({ success: false, responseCode: ResponseCode.BAD_REQUEST, message: "Failed to save form submission" });
 
     const isMinor = isMinorAtCamp(details, form.eventStartsOn);
-    // Set per form in the form builder. No link means no link line (no stale fallback).
     const prospectusUrl = form.schema?.prospectusUrl || "";
-    const message = campConfirmationSms(details.firstName, year, isMinor, prospectusUrl);
-    const phone = toInternationalPhone(details.phoneNumber);
-    const sms = phone ? await sendSMS(phone, message) : { success: false as const, error: "Invalid phone number" };
-    if (!sms.success) {
-      console.error("Failed to send SMS to", phone ?? details.phoneNumber, "- falling back to confirmation email.");
-      // The registration is already saved, so a failed email must not turn this into an error response.
-      try {
-        await sendCampRegistrationConfirmation(
-          details.email,
-          details.firstName,
-          year,
-          isMinor,
-          prospectusUrl,
-          formatCampDates(form.eventStartsOn, form.eventEndsOn)
-        );
-      } catch (emailError) {
-        console.error("Failed to send confirmation email to", details.email, emailError);
-      }
-    }
+    sendCampRegistrationConfirmation(
+      details.email,
+      details.firstName,
+      year,
+      isMinor,
+      prospectusUrl,
+      formatCampDates(form.eventStartsOn, form.eventEndsOn)
+    ).catch((err) => console.error("Failed to send confirmation email to", details.email, err));
 
     res.status(201).json({ success: true, message: "Form submitted successfully", data: savedSubmission, responseCode: ResponseCode.SUCCESS });
   } catch (error) {
     next(error);
   }
-};
-
-/** The registration confirmation text message. */
-export const campConfirmationSms = (firstName: string, year: number, isMinor: boolean, prospectusUrl: string) => {
-  const lines = [
-    isMinor
-      ? `Dear ${firstName}, your registration for Youth Camp ${year} has been received. As you are below 18 years, we will need a consent form signed by your parent/guardian before you can attend the camp. We will contact you with further details.`
-      : `Dear ${firstName}, your registration for Youth Camp ${year} has been received. We will contact you with further details.`,
-  ];
-  if (prospectusUrl)
-    lines.push(
-      isMinor
-        ? `Kindly use this link to download the prospectus, rules and regulations, and consent form: ${prospectusUrl}`
-        : `Kindly use this link to download the prospectus and rules and regulations: ${prospectusUrl}`
-    );
-  return lines.join("\n");
 };
 
 const FORM_ID = "camp-registration";

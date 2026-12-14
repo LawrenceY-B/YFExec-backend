@@ -3,9 +3,7 @@
  *
  * Usage: npm run seed:form -- 2027
  *
- * To set up a new camp, add an entry to CAMPS below. If the year already has a form, only its
- * questions, camp dates and (when set below) registration window change: its status and history stay.
- * Registrations already submitted are not touched.
+ * To set up a new camp, add an entry to CAMPS below.
  */
 import dotenv from "dotenv";
 import mongoose from "mongoose";
@@ -22,12 +20,9 @@ interface CampConfig {
   whatsappLink: string;
   /** Prospectus, rules and consent form. Sent in the confirmation SMS and email. */
   prospectusUrl: string;
-  /** Registration window (UTC, YYYY-MM-DD, from the start of that day). Left out: kept as it is. */
   opensOn?: string;
   closesOn?: string;
-  /** Where camp is held. Only the 2027 layout shows it. */
   venue?: string;
-  /** Builds this year's form. Defaults to buildCampForm (the 2026 layout). */
   build?: (c: CampConfig) => CampFormSchema;
 }
 
@@ -288,11 +283,6 @@ async function seed() {
   }
 }
 
-/**
- * The 2027 form: the exec's Google Form ("LIC Youth Camp 2027 Registration"), polished.
- * Follow-up questions use showIf, so people only see (and must answer) the ones that apply to them.
- * Gender isn't on the Google Form but the registration flow needs it (rooms, attendance).
- */
 export const buildCamp2027Form = (c: CampConfig): CampFormSchema => {
   const start = parseDay(c.startDate);
   const end = parseDay(c.endDate);

@@ -89,12 +89,10 @@ export interface Field {
   /** checkbox / multiselect only: options that must be the only answer when chosen ("All the days", "None"). */
   exclusiveOptions?: string[];
   link?: string;
-  /** Only shown (and only required) when an earlier question's answer includes one of anyOf. */
   showIf?: ShowIf;
 }
 
 export interface ShowIf {
-  /** An earlier single-choice, dropdown or checkbox question. */
   fieldId: string;
   anyOf: string[];
 }

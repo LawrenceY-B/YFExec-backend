@@ -340,7 +340,7 @@ describe("showIf (follow-up questions)", () => {
 
   it("rejects rules on a later, missing or non-choice question, or an unknown option", () => {
     const messages = (f: CampFormSchema) => normaliseFormStructure(f).problems.map((p) => p.message).join(" | ");
-    assert.match(messages(form()), /question with options/); // meds depends on a text question
+    assert.match(messages(form()), /question with options/);
     const later = chained();
     later.sections[0].fields[0].showIf = { fieldId: "days", anyOf: ["Fri"] };
     assert.match(messages(later), /comes before it/);
@@ -356,7 +356,6 @@ describe("showIf (follow-up questions)", () => {
       validateSubmission(f, { conditions: "Yes" }).problems.map((p) => p.path),
       ["details"]
     );
-    // "why" depends on "days", which is hidden when conditions is No.
     assert.deepEqual(validateSubmission(f, { conditions: "No", days: ["Sat"] }).problems, []);
     assert.deepEqual(
       validateSubmission(f, { conditions: "Yes", details: "Asthma", days: ["Sat"] }).problems.map((p) => p.path),

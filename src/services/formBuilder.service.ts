@@ -178,7 +178,6 @@ export const normaliseFormStructure = (
 
 const allFields = (form: CampFormSchema) => form.sections.flatMap((s) => s.fields);
 
-/** A showIf must point at an earlier choice question and only name its options. Earlier-only rules out loops. */
 const showIfProblems = (sections: Section[]): StructureProblem[] => {
   const problems: StructureProblem[] = [];
   const earlier = new Map<string, Field>();
@@ -203,7 +202,6 @@ const showIfProblems = (sections: Section[]): StructureProblem[] => {
   return problems;
 };
 
-/** Whether a question is shown for these answers. A question whose controlling question is hidden is hidden too. */
 export const visibleFieldIds = (form: CampFormSchema, answers: Record<string, unknown>): Set<string> => {
   const visible = new Set<string>();
   for (const f of allFields(form)) {
@@ -269,7 +267,6 @@ export const validateSubmission = (
   const visible = visibleFieldIds(form, details);
 
   for (const f of allFields(form)) {
-    // Answers to hidden questions are dropped, and hidden questions are never required.
     if (!visible.has(f.id)) continue;
     const raw = details[f.id];
     const empty =
