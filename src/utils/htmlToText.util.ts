@@ -16,6 +16,7 @@ export const htmlToText = (html: string): string => {
     })
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|h[1-6]|tr|table|li)\s*>/gi, "\n")
+    .replace(/<\/t[dh]\s*>/gi, " ")
     .replace(/<[^>]+>/g, "");
   s = decode(s)
     .replace(/[͏​-‍﻿]/g, "")
